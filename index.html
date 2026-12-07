@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>wishnote. — 친구 위시리스트 보기</title>
+  <meta property="og:title" content="wishnote. — 스포일러 없는 소셜 위시리스트" />
+  <meta property="og:description" content="친구의 위시리스트를 구경하고 주인 몰래 중복 없이 찜해 보세요." />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <style>
     :root {
@@ -41,13 +43,23 @@
       font-size: 12.5px; font-weight: 600; color: var(--bg); background: var(--ink);
       padding: 8px 13px; border-radius: 999px; text-decoration: none;
     }
-    .header { margin-bottom: 18px; }
+    .header { margin-bottom: 14px; }
     .title { font-size: 23px; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 5px; }
     .meta { font-size: 13px; color: var(--sub); }
+    .size-card {
+      background: var(--soft); border-radius: 12px; padding: 11px 14px;
+      font-size: 12.5px; color: var(--sub); margin-bottom: 14px; display: none;
+      line-height: 1.5;
+    }
+    .size-card strong { color: var(--ink); }
     .banner {
       background: rgba(0, 168, 107, 0.10); color: var(--green);
       font-size: 12.5px; font-weight: 600; padding: 11px 14px;
       border-radius: 12px; margin-bottom: 18px;
+    }
+    .empty {
+      text-align: center; padding: 56px 20px; background: var(--soft);
+      border-radius: 16px; color: var(--sub); font-size: 14px; line-height: 1.6;
     }
     .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 12px; }
     .card { cursor: pointer; }
@@ -103,13 +115,15 @@
     </div>
 
     <div class="header">
-      <div class="title" id="shelfTitle">민지의 위시</div>
+      <div class="title" id="shelfTitle">위시리스트</div>
       <div class="meta" id="shelfMeta">불러오는 중...</div>
     </div>
 
+    <div class="size-card" id="sizeCard"></div>
+
     <div class="banner">비회원도 카톡 브라우저에서 바로 몰래 찜할 수 있어요 · 주인에게는 비밀이에요</div>
 
-    <div class="grid" id="wishGrid"></div>
+    <div id="wishGrid"></div>
 
     <footer class="footer">
       <a href="./terms.html">이용약관</a>
@@ -131,47 +145,136 @@
     const SUPABASE_URL = "https://ifrnwtnkotgxrcpniqgm.supabase.co";
     const SUPABASE_KEY = "sb_publishable_CCzmUVXcDZ9mpbH2Sx4vww_CO9ccnXF";
 
+    const OBJET_FALLBACK = {
+      perfume: "./assets/perfume.jpg",
+      lipBalm: "./assets/handcream.jpg",
+      knit: "./assets/knit.jpg",
+      miniBag: "./assets/knit.jpg",
+      mug: "./assets/mug.jpg",
+      headphone: "./assets/perfume.jpg",
+      candle: "./assets/handcream.jpg",
+      book: "./assets/mug.jpg",
+    };
+
     const fallbackItems = [
-      { id: "w-1", brand: "탬버린즈", title: "퍼퓸 카모 11ml", price: 42000, image_url: "./assets/perfume.jpg", product_url: "https://www.tamburins.com", reserved: true, reserved_by: "지은" },
-      { id: "w-2", brand: "논픽션", title: "젠틀나잇 핸드크림", price: 25000, image_url: "./assets/handcream.jpg", product_url: "https://nonfiction.com", reserved: false },
-      { id: "w-3", brand: "시엔느", title: "크림 코튼 스웻셔츠", price: 98000, image_url: "./assets/knit.jpg", product_url: "https://www.29cm.co.kr", reserved: false },
-      { id: "w-4", brand: "오덴세", title: "스페클 세라믹 머그", price: 34000, image_url: "./assets/mug.jpg", product_url: "https://ohou.se", reserved: false },
+      { id: "w-1", brand: "탬버린즈", title: "퍼퓸 카모 11ml", price: 42000, image_url: "./assets/perfume.jpg", product_url: "https://www.tamburins.com", reserved: true, reserved_by: "지은", isDemo: true },
+      { id: "w-2", brand: "논픽션", title: "젠틀나잇 핸드크림", price: 25000, image_url: "./assets/handcream.jpg", product_url: "https://nonfiction.com", reserved: false, isDemo: true },
+      { id: "w-3", brand: "시엔느", title: "크림 코튼 스웻셔츠", price: 98000, image_url: "./assets/knit.jpg", product_url: "https://www.29cm.co.kr", reserved: false, isDemo: true },
+      { id: "w-4", brand: "오덴세", title: "스페클 세라믹 머그", price: 34000, image_url: "./assets/mug.jpg", product_url: "https://ohou.se", reserved: false, isDemo: true },
     ];
 
-    let currentItems = [...fallbackItems];
+    let currentItems = [];
     let activeItem = null;
     let isSubmitting = false;
 
-    function formatKrw(n) { return Number(n || 0).toLocaleString("ko-KR") + "원"; }
+    function formatKrw(n) {
+      const val = Number(n || 0);
+      return val > 0 ? val.toLocaleString("ko-KR") + "원" : "가격 미정";
+    }
 
     function escapeHtml(text) {
       return String(text || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[s]));
     }
 
+    // iOS ReservationPolicy.hashPin과 동일한 FNV-1a 해시
+    function hashPin(pin) {
+      const bytes = new TextEncoder().encode("moashelf:ios:v1:" + pin);
+      let hash = 2166136261 >>> 0;
+      for (const b of bytes) {
+        hash ^= b;
+        hash = Math.imul(hash, 16777619) >>> 0;
+      }
+      return "fnv1a_" + hash.toString(16).padStart(8, "0");
+    }
+
     async function loadShelf() {
-      const slug = new URLSearchParams(location.search).get("s") || "minji-wish";
+      const params = new URLSearchParams(location.search);
+      const rawSlug = params.get("s");
+      const slug = rawSlug || "minji-wish";
       document.getElementById("deepLinkBtn").href = "wishnote://s/" + encodeURIComponent(slug);
+
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url)`, {
-          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
-        });
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,owner_id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url,objet_type,option_memo,secret_reservations(id,reserver_name,secret_message))`,
+          { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+        );
         const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0 && rows[0].wish_items?.length > 0) {
-          document.getElementById("shelfTitle").textContent = rows[0].title;
-          currentItems = rows[0].wish_items.map(w => ({ ...w, reserved: false }));
+        if (Array.isArray(rows) && rows.length > 0) {
+          const shelf = rows[0];
+          document.getElementById("shelfTitle").textContent = shelf.title || `${shelf.owner_name}의 위시`;
+          document.title = `${shelf.title} — wishnote.`;
+
+          // 주인의 사이즈·취향 카드 로드
+          if (shelf.owner_id) {
+            fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(shelf.owner_id)}&select=top_size,bottom_size,shoe_size,ring_size,taste_note`, {
+              headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+            })
+              .then(r => r.json())
+              .then(pRows => {
+                const p = Array.isArray(pRows) ? pRows[0] : null;
+                if (!p) return;
+                const chips = [];
+                if (p.top_size) chips.push(`상의 <strong>${escapeHtml(p.top_size)}</strong>`);
+                if (p.bottom_size) chips.push(`하의 <strong>${escapeHtml(p.bottom_size)}</strong>`);
+                if (p.shoe_size) chips.push(`신발 <strong>${escapeHtml(p.shoe_size)}</strong>`);
+                if (p.ring_size) chips.push(`반지 <strong>${escapeHtml(p.ring_size)}</strong>`);
+                if (chips.length > 0 || p.taste_note) {
+                  const card = document.getElementById("sizeCard");
+                  card.innerHTML = [
+                    chips.length ? chips.join(" · ") : "",
+                    p.taste_note ? `<div>취향: ${escapeHtml(p.taste_note)}</div>` : ""
+                  ].filter(Boolean).join("");
+                  card.style.display = "block";
+                }
+              })
+              .catch(() => {});
+          }
+
+          currentItems = (shelf.wish_items || []).map(w => {
+            const resObj = Array.isArray(w.secret_reservations) ? w.secret_reservations[0] : w.secret_reservations;
+            return {
+              ...w,
+              image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "./assets/perfume.jpg",
+              reserved: Boolean(resObj),
+              reserved_by: resObj?.reserver_name || null,
+              isDemo: false,
+            };
+          });
+          renderGrid();
+          return;
         }
       } catch (_) {}
+
+      // 슬러그가 데모 기본값일 때만 샘플 표시, 실제 공유된 미등록 슬러그는 안내 문구 표시
+      if (!rawSlug || rawSlug === "minji-wish" || rawSlug === "minji-birthday") {
+        document.getElementById("shelfTitle").textContent = "민지의 위시 (예시)";
+        currentItems = [...fallbackItems];
+      } else {
+        document.getElementById("shelfTitle").textContent = "위시리스트를 찾지 못했어요";
+        currentItems = [];
+      }
       renderGrid();
     }
 
     function renderGrid() {
-      const total = currentItems.reduce((sum, i) => sum + (i.price || 0), 0);
-      document.getElementById("shelfMeta").textContent = `${currentItems.length}개 · ${formatKrw(total)}`;
+      const total = currentItems.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+      document.getElementById("shelfMeta").textContent =
+        currentItems.length > 0
+          ? `${currentItems.length}개${total > 0 ? " · " + formatKrw(total) : ""}`
+          : "아직 담긴 위시가 없어요";
+
       const grid = document.getElementById("wishGrid");
+      if (currentItems.length === 0) {
+        grid.className = "";
+        grid.innerHTML = `<div class="empty">아직 공개된 위시가 없거나 비공개 상태예요.<br/>wishnote. 앱에서 소셜 로그인 후 공유하면 바로 표시돼요.</div>`;
+        return;
+      }
+
+      grid.className = "grid";
       grid.innerHTML = currentItems.map(item => `
         <div class="card" onclick="openItem('${escapeHtml(item.id)}')">
           <div class="photo-box ${item.reserved ? "reserved" : ""}">
-            <img src="${escapeHtml(item.image_url || "")}" alt="${escapeHtml(item.title)}" />
+            <img src="${escapeHtml(item.image_url || "./assets/perfume.jpg")}" alt="${escapeHtml(item.title)}" />
             ${item.reserved ? `<span class="badge green">찜 완료</span>` : ""}
           </div>
           <div class="brand">${escapeHtml(item.brand)}</div>
@@ -195,8 +298,10 @@
         `;
       } else {
         body.innerHTML = `
+          ${activeItem.option_memo ? `<p style="background:var(--soft);padding:10px 12px;border-radius:10px;color:var(--ink)">메모: ${escapeHtml(activeItem.option_memo)}</p>` : ""}
           <input id="rName" class="field" maxlength="16" placeholder="내 이름 또는 닉네임 (필수)" />
           <input id="rPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="취소용 숫자 4자리" />
+          <input id="rMsg" class="field" maxlength="60" placeholder="다른 친구에게 남길 짧은 메모 (선택)" />
           <div id="rErr" class="err"></div>
           <button id="rSubmit" class="btn btn-green" onclick="submitReserve()">중복 방지 몰래 찜하기</button>
           ${activeItem.product_url ? `<a class="btn btn-soft" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰로 이동해 구매하기</a>` : ""}
@@ -213,18 +318,55 @@
       if (isSubmitting || !activeItem) return;
       const name = document.getElementById("rName").value.trim();
       const pin = document.getElementById("rPin").value.trim();
+      const msg = (document.getElementById("rMsg")?.value || "").trim();
       const errEl = document.getElementById("rErr");
       if (!name || name.length > 16) { errEl.textContent = "이름은 1~16자로 입력해 주세요."; return; }
       if (!/^\d{4}$/.test(pin)) { errEl.textContent = "비밀번호는 숫자 4자리로 입력해 주세요."; return; }
 
       isSubmitting = true;
+      errEl.textContent = "";
       document.getElementById("rSubmit").disabled = true;
-      document.getElementById("rSubmit").textContent = "처리 중...";
-      activeItem.reserved = true;
-      activeItem.reserved_by = name;
-      renderGrid();
-      isSubmitting = false;
-      closeModal();
+      document.getElementById("rSubmit").textContent = "비밀 찜 저장 중...";
+
+      try {
+        if (!activeItem.isDemo) {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/secret_reservations`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify({
+              wish_item_id: activeItem.id,
+              reserver_name: name,
+              pin_hash: hashPin(pin),
+              secret_message: msg || null,
+            })
+          });
+          if (res.status === 409) {
+            errEl.textContent = "방금 다른 친구가 먼저 찜했어요.";
+            isSubmitting = false;
+            document.getElementById("rSubmit").disabled = false;
+            document.getElementById("rSubmit").textContent = "중복 방지 몰래 찜하기";
+            return;
+          }
+          if (!res.ok) {
+            throw new Error("서버 저장에 실패했어요. 잠시 후 다시 시도해 주세요.");
+          }
+        }
+        activeItem.reserved = true;
+        activeItem.reserved_by = name;
+        renderGrid();
+        closeModal();
+      } catch (e) {
+        errEl.textContent = e.message || "처리 중 오류가 발생했어요.";
+        document.getElementById("rSubmit").disabled = false;
+        document.getElementById("rSubmit").textContent = "중복 방지 몰래 찜하기";
+      } finally {
+        isSubmitting = false;
+      }
     }
 
     loadShelf();
