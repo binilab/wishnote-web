@@ -294,7 +294,12 @@
       if (activeItem.reserved) {
         body.innerHTML = `
           <div class="banner">${escapeHtml(activeItem.reserved_by || "다른 친구")}님이 먼저 비밀 찜해두었어요.</div>
-          ${activeItem.product_url ? `<a class="btn btn-soft" style="display:block;text-align:center;text-decoration:none" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 상품 보기</a>` : ""}
+          <div style="margin-bottom:10px">
+            <input id="cPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="본인이 찜했다면 취소용 숫자 4자리 입력" />
+            <div id="cErr" class="err"></div>
+            <button id="cSubmit" class="btn btn-soft" onclick="submitCancel()">비밀번호 확인하고 찜 취소</button>
+          </div>
+          ${activeItem.product_url ? `<a class="btn btn-primary" style="display:block;text-align:center;text-decoration:none" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 상품 보기</a>` : ""}
         `;
       } else {
         body.innerHTML = `
@@ -364,6 +369,49 @@
         errEl.textContent = e.message || "처리 중 오류가 발생했어요.";
         document.getElementById("rSubmit").disabled = false;
         document.getElementById("rSubmit").textContent = "중복 방지 몰래 찜하기";
+      } finally {
+        isSubmitting = false;
+      }
+    }
+
+    async function submitCancel() {
+      if (isSubmitting || !activeItem) return;
+      const pin = (document.getElementById("cPin")?.value || "").trim();
+      const errEl = document.getElementById("cErr");
+      if (!/^\d{4}$/.test(pin)) { errEl.textContent = "취소용 비밀번호는 숫자 4자리로 입력해 주세요."; return; }
+
+      isSubmitting = true;
+      errEl.textContent = "";
+      document.getElementById("cSubmit").disabled = true;
+      document.getElementById("cSubmit").textContent = "취소 확인 중...";
+
+      try {
+        if (!activeItem.isDemo) {
+          const res = await fetch(`${SUPABASE_URL}/functions/v1/cancel-reservation`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+            },
+            body: JSON.stringify({
+              wish_item_id: activeItem.id,
+              pin_hash: hashPin(pin),
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.error || "비밀번호가 일치하지 않거나 취소에 실패했어요.");
+          }
+        }
+        activeItem.reserved = false;
+        activeItem.reserved_by = null;
+        renderGrid();
+        closeModal();
+      } catch (e) {
+        errEl.textContent = e.message || "취소 중 오류가 발생했어요.";
+        document.getElementById("cSubmit").disabled = false;
+        document.getElementById("cSubmit").textContent = "비밀번호 확인하고 찜 취소";
       } finally {
         isSubmitting = false;
       }
