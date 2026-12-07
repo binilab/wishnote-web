@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>wishnote. — 친구 위시리스트 보기</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --soft: #f5f5f7;
+      --ink: #191f28;
+      --sub: #6b7684;
+      --muted: #8b95a1;
+      --accent: #f04452;
+      --green: #00a86b;
+      --line: rgba(0, 0, 0, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1012;
+        --soft: #1d1f24;
+        --ink: #f5f5f7;
+        --sub: #a6aeba;
+        --muted: #7a828f;
+        --line: rgba(255, 255, 255, 0.09);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 440px; margin: 0 auto; padding: 20px 16px 88px; }
+    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .logo { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; display: inline-flex; align-items: baseline; gap: 2px; }
+    .dot { width: 5.5px; height: 5.5px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .open-app {
+      font-size: 12.5px; font-weight: 600; color: var(--bg); background: var(--ink);
+      padding: 8px 13px; border-radius: 999px; text-decoration: none;
+    }
+    .header { margin-bottom: 18px; }
+    .title { font-size: 23px; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 5px; }
+    .meta { font-size: 13px; color: var(--sub); }
+    .banner {
+      background: rgba(0, 168, 107, 0.10); color: var(--green);
+      font-size: 12.5px; font-weight: 600; padding: 11px 14px;
+      border-radius: 12px; margin-bottom: 18px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 12px; }
+    .card { cursor: pointer; }
+    .photo-box {
+      position: relative; aspect-ratio: 0.84; border-radius: 12px; overflow: hidden;
+      background: var(--soft); border: 0.75px solid var(--line); margin-bottom: 8px;
+    }
+    .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .photo-box.reserved img { opacity: 0.5; }
+    .badge {
+      position: absolute; top: 9px; left: 9px; font-size: 10.5px; font-weight: 700;
+      padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,0.92); color: #191f28;
+    }
+    .badge.green { background: var(--green); color: #fff; }
+    .brand { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    .name { font-size: 14px; font-weight: 500; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .price { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: none; align-items: flex-end; justify-content: center; z-index: 30;
+    }
+    .modal-bg.open { display: flex; }
+    .sheet {
+      width: 100%; max-width: 440px; background: var(--bg); border-radius: 20px 20px 0 0;
+      padding: 20px 20px 32px; max-height: 85vh; overflow-y: auto;
+    }
+    .sheet h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .sheet p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
+    .field {
+      width: 100%; padding: 12px; border-radius: 11px; border: none;
+      background: var(--soft); color: var(--ink); font-size: 14px; margin-bottom: 10px;
+    }
+    .btn {
+      width: 100%; padding: 14px; border-radius: 12px; border: none;
+      font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 4px;
+    }
+    .btn-primary { background: var(--ink); color: var(--bg); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-soft { background: var(--soft); color: var(--ink); }
+    .err { color: var(--accent); font-size: 12.5px; font-weight: 600; margin-bottom: 8px; }
+    .footer {
+      margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--line);
+      display: flex; justify-content: center; gap: 14px; font-size: 12px; color: var(--muted);
+    }
+    .footer a { color: var(--muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="logo">wishnote<span class="dot"></span></div>
+      <a class="open-app" id="deepLinkBtn" href="wishnote://s/minji-wish">앱으로 열기</a>
+    </div>
+
+    <div class="header">
+      <div class="title" id="shelfTitle">민지의 위시</div>
+      <div class="meta" id="shelfMeta">불러오는 중...</div>
+    </div>
+
+    <div class="banner">비회원도 카톡 브라우저에서 바로 몰래 찜할 수 있어요 · 주인에게는 비밀이에요</div>
+
+    <div class="grid" id="wishGrid"></div>
+
+    <footer class="footer">
+      <a href="./terms.html">이용약관</a>
+      <span>·</span>
+      <a href="./privacy.html">개인정보 처리방침</a>
+    </footer>
+  </div>
+
+  <div class="modal-bg" id="modalBg">
+    <div class="sheet">
+      <h2 id="mTitle"></h2>
+      <p id="mSub"></p>
+      <div id="mBody"></div>
+      <button class="btn btn-soft" onclick="closeModal()">닫기</button>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://ifrnwtnkotgxrcpniqgm.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_CCzmUVXcDZ9mpbH2Sx4vww_CO9ccnXF";
+
+    const fallbackItems = [
+      { id: "w-1", brand: "탬버린즈", title: "퍼퓸 카모 11ml", price: 42000, image_url: "./assets/perfume.jpg", product_url: "https://www.tamburins.com", reserved: true, reserved_by: "지은" },
+      { id: "w-2", brand: "논픽션", title: "젠틀나잇 핸드크림", price: 25000, image_url: "./assets/handcream.jpg", product_url: "https://nonfiction.com", reserved: false },
+      { id: "w-3", brand: "시엔느", title: "크림 코튼 스웻셔츠", price: 98000, image_url: "./assets/knit.jpg", product_url: "https://www.29cm.co.kr", reserved: false },
+      { id: "w-4", brand: "오덴세", title: "스페클 세라믹 머그", price: 34000, image_url: "./assets/mug.jpg", product_url: "https://ohou.se", reserved: false },
+    ];
+
+    let currentItems = [...fallbackItems];
+    let activeItem = null;
+    let isSubmitting = false;
+
+    function formatKrw(n) { return Number(n || 0).toLocaleString("ko-KR") + "원"; }
+
+    function escapeHtml(text) {
+      return String(text || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[s]));
+    }
+
+    async function loadShelf() {
+      const slug = new URLSearchParams(location.search).get("s") || "minji-wish";
+      document.getElementById("deepLinkBtn").href = "wishnote://s/" + encodeURIComponent(slug);
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url)`, {
+          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+        });
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].wish_items?.length > 0) {
+          document.getElementById("shelfTitle").textContent = rows[0].title;
+          currentItems = rows[0].wish_items.map(w => ({ ...w, reserved: false }));
+        }
+      } catch (_) {}
+      renderGrid();
+    }
+
+    function renderGrid() {
+      const total = currentItems.reduce((sum, i) => sum + (i.price || 0), 0);
+      document.getElementById("shelfMeta").textContent = `${currentItems.length}개 · ${formatKrw(total)}`;
+      const grid = document.getElementById("wishGrid");
+      grid.innerHTML = currentItems.map(item => `
+        <div class="card" onclick="openItem('${escapeHtml(item.id)}')">
+          <div class="photo-box ${item.reserved ? "reserved" : ""}">
+            <img src="${escapeHtml(item.image_url || "")}" alt="${escapeHtml(item.title)}" />
+            ${item.reserved ? `<span class="badge green">찜 완료</span>` : ""}
+          </div>
+          <div class="brand">${escapeHtml(item.brand)}</div>
+          <div class="name">${escapeHtml(item.title)}</div>
+          <div class="price">${formatKrw(item.price)}</div>
+        </div>
+      `).join("");
+    }
+
+    function openItem(id) {
+      activeItem = currentItems.find(i => i.id === id);
+      if (!activeItem) return;
+      document.getElementById("mTitle").textContent = activeItem.title;
+      document.getElementById("mSub").textContent = `${activeItem.brand} · ${formatKrw(activeItem.price)}`;
+      const body = document.getElementById("mBody");
+
+      if (activeItem.reserved) {
+        body.innerHTML = `
+          <div class="banner">${escapeHtml(activeItem.reserved_by || "다른 친구")}님이 먼저 비밀 찜해두었어요.</div>
+          ${activeItem.product_url ? `<a class="btn btn-soft" style="display:block;text-align:center;text-decoration:none" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 상품 보기</a>` : ""}
+        `;
+      } else {
+        body.innerHTML = `
+          <input id="rName" class="field" maxlength="16" placeholder="내 이름 또는 닉네임 (필수)" />
+          <input id="rPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="취소용 숫자 4자리" />
+          <div id="rErr" class="err"></div>
+          <button id="rSubmit" class="btn btn-green" onclick="submitReserve()">중복 방지 몰래 찜하기</button>
+          ${activeItem.product_url ? `<a class="btn btn-soft" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰로 이동해 구매하기</a>` : ""}
+        `;
+      }
+      document.getElementById("modalBg").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modalBg").classList.remove("open");
+    }
+
+    async function submitReserve() {
+      if (isSubmitting || !activeItem) return;
+      const name = document.getElementById("rName").value.trim();
+      const pin = document.getElementById("rPin").value.trim();
+      const errEl = document.getElementById("rErr");
+      if (!name || name.length > 16) { errEl.textContent = "이름은 1~16자로 입력해 주세요."; return; }
+      if (!/^\d{4}$/.test(pin)) { errEl.textContent = "비밀번호는 숫자 4자리로 입력해 주세요."; return; }
+
+      isSubmitting = true;
+      document.getElementById("rSubmit").disabled = true;
+      document.getElementById("rSubmit").textContent = "처리 중...";
+      activeItem.reserved = true;
+      activeItem.reserved_by = name;
+      renderGrid();
+      isSubmitting = false;
+      closeModal();
+    }
+
+    loadShelf();
+  </script>
+</body>
+</html>
