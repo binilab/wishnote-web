@@ -3,9 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>wishnote. — 친구 위시리스트 보기</title>
-  <meta property="og:title" content="wishnote. — 스포일러 없는 소셜 위시리스트" />
-  <meta property="og:description" content="친구의 위시리스트를 구경하고 주인 몰래 중복 없이 찜해 보세요." />
+  <title>wishnote. — 친구 위시리스트</title>
+  <meta name="apple-itunes-app" content="app-id=6844153130" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://wishnote.dotzip.app/" />
+  <meta property="og:title" content="wishnote. — 겹치지 않게 챙기는 위시리스트" />
+  <meta property="og:description" content="친구가 갖고 싶은 선물 보고, 주인 몰래 찜하거나 같이 사기해요." />
+  <meta property="og:image" content="https://wishnote.dotzip.app/assets/airpodspro.jpg" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <style>
     :root {
@@ -142,7 +146,7 @@
 
     <div class="size-card" id="sizeCard"></div>
 
-    <div class="banner">비회원도 카톡 브라우저에서 바로 몰래 찜할 수 있어요 · 주인에게는 비밀이에요</div>
+    <div class="banner">앱 없이도 바로 몰래 찜할 수 있어요 · 주인에게는 비밀이에요</div>
 
     <div id="wishGrid"></div>
 
@@ -153,7 +157,7 @@
     </footer>
   </div>
 
-  <div class="modal-bg" id="modalBg">
+  <div class="modal-bg" id="modalBg" onclick="if (event.target === this) closeModal()">
     <div class="sheet">
       <h2 id="mTitle"></h2>
       <p id="mSub"></p>
@@ -214,10 +218,49 @@
       return "fnv1a_" + hash.toString(16).padStart(8, "0");
     }
 
+    function formatBirthdayDday(raw) {
+      if (!raw) return "";
+      const parts = String(raw).split("-").map(Number).filter(n => !Number.isNaN(n));
+      if (parts.length < 2) return "";
+      const m = parts.length === 3 ? parts[1] : parts[0];
+      const d = parts.length === 3 ? parts[2] : parts[1];
+      if (m < 1 || m > 12 || d < 1 || d > 31) return "";
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let target = new Date(now.getFullYear(), m - 1, d);
+      if (target < today) target = new Date(now.getFullYear() + 1, m - 1, d);
+      const diff = Math.round((target - today) / 86400000);
+      const dLabel = diff === 0 ? "오늘 생일" : `D-${diff}`;
+      return `생일 <strong>${m}월 ${d}일</strong> (${dLabel})`;
+    }
+
     async function loadShelf() {
       const params = new URLSearchParams(location.search);
       const rawSlug = params.get("s");
-      const slug = rawSlug || "minji-wish";
+      const rawHandle = params.get("u");
+      let slug = rawSlug || "minji-wish";
+
+      try {
+        if (!rawSlug && rawHandle) {
+          const cleanHandle = rawHandle.replace(/^@/, "").trim().toLowerCase();
+          const pRes = await fetch(
+            `${SUPABASE_URL}/rest/v1/profiles?handle=ilike.${encodeURIComponent("@" + cleanHandle)}&select=id&limit=1`,
+            { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+          );
+          const pRows = await pRes.json();
+          if (Array.isArray(pRows) && pRows[0]?.id) {
+            const sRes = await fetch(
+              `${SUPABASE_URL}/rest/v1/shelves?owner_id=eq.${encodeURIComponent(pRows[0].id)}&is_public=eq.true&select=slug&limit=1`,
+              { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+            );
+            const sRows = await sRes.json();
+            if (Array.isArray(sRows) && sRows[0]?.slug) {
+              slug = sRows[0].slug;
+            }
+          }
+        }
+      } catch (_) {}
+
       currentSlug = slug;
       document.getElementById("deepLinkBtn").href = "wishnote://s/" + encodeURIComponent(slug);
 
@@ -233,9 +276,9 @@
           document.getElementById("shelfTitle").textContent = shelf.title || `${shelf.owner_name}의 위시`;
           document.title = `${shelf.title} — wishnote.`;
 
-          // 주인의 사이즈·취향 카드 로드
+          // 주인의 생일·사이즈·취향 카드 로드
           if (shelf.owner_id) {
-            fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(shelf.owner_id)}&select=top_size,bottom_size,shoe_size,ring_size,taste_note`, {
+            fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(shelf.owner_id)}&select=birthday,top_size,bottom_size,shoe_size,ring_size,taste_note`, {
               headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
             })
               .then(r => r.json())
@@ -243,6 +286,8 @@
                 const p = Array.isArray(pRows) ? pRows[0] : null;
                 if (!p) return;
                 const chips = [];
+                const bdayStr = formatBirthdayDday(p.birthday);
+                if (bdayStr) chips.push(bdayStr);
                 if (p.top_size) chips.push(`상의 <strong>${escapeHtml(p.top_size)}</strong>`);
                 if (p.bottom_size) chips.push(`하의 <strong>${escapeHtml(p.bottom_size)}</strong>`);
                 if (p.shoe_size) chips.push(`신발 <strong>${escapeHtml(p.shoe_size)}</strong>`);
@@ -268,6 +313,7 @@
               image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "./assets/perfume.jpg",
               reserved: Boolean(resObj),
               reserved_by: resObj?.reserver_name || null,
+              reserved_msg: resObj?.secret_message || null,
               chip_target: chipTarget,
               chip_participants: chips,
               isDemo: false,
@@ -279,7 +325,7 @@
       } catch (_) {}
 
       // 슬러그가 데모 기본값일 때만 샘플 표시, 실제 공유된 미등록 슬러그는 안내 문구 표시
-      if (!rawSlug || rawSlug === "minji-wish" || rawSlug === "minji-birthday") {
+      if ((!rawSlug && !rawHandle) || rawSlug === "minji-wish" || rawSlug === "minji-birthday") {
         document.getElementById("shelfTitle").textContent = "민지의 위시 (예시)";
         currentItems = [...fallbackItems];
       } else {
@@ -299,7 +345,7 @@
       const grid = document.getElementById("wishGrid");
       if (currentItems.length === 0) {
         grid.className = "";
-        grid.innerHTML = `<div class="empty">아직 공개된 위시가 없거나 비공개 상태예요.<br/>wishnote. 앱에서 소셜 로그인 후 공유하면 바로 표시돼요.</div>`;
+        grid.innerHTML = `<div class="empty">아직 공개된 위시가 없거나 비공개 상태예요.<br/>wishnote. 앱에서 로그인 후 공유하면 바로 표시돼요.</div>`;
         return;
       }
 
@@ -368,8 +414,12 @@
       const body = document.getElementById("mBody");
 
       if (activeItem.reserved) {
+        const resNoteHtml = activeItem.reserved_msg
+          ? `<div style="background:var(--soft);padding:10px 12px;border-radius:10px;font-size:13px;color:var(--ink);margin-bottom:10px">남긴 메모: ${escapeHtml(activeItem.reserved_msg)}</div>`
+          : "";
         body.innerHTML = `
           <div class="banner">${escapeHtml(activeItem.reserved_by || "다른 친구")}님이 먼저 몰래 찜해두었어요.</div>
+          ${resNoteHtml}
           <div style="margin-bottom:10px">
             <input id="cPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="본인이 찜했다면 취소용 숫자 4자리 입력" />
             <div id="cErr" class="err"></div>
@@ -411,7 +461,7 @@
         const listHtml = chips.map(c => `
           <div class="chip-row">
             <div><strong>${escapeHtml(c.participant_name)}</strong>${c.message ? ` <span style="color:var(--sub)">${escapeHtml(c.message)}</span>` : ""}</div>
-            <div><strong>${formatKrw(c.amount)}</strong></div>
+            <div><strong>${Number(activeItem.price || 0) > 0 ? formatKrw(c.amount) : "참여 완료"}</strong></div>
           </div>
         `).join("");
         const countPicker = !activeItem.chip_target ? `
@@ -536,7 +586,7 @@
             errEl.textContent = "방금 다른 친구가 먼저 찜했어요.";
             isSubmitting = false;
             document.getElementById("rSubmit").disabled = false;
-            document.getElementById("rSubmit").textContent = "중복 방지 몰래 찜하기";
+            document.getElementById("rSubmit").textContent = "몰래 찜하기";
             return;
           }
           if (!res.ok) {
@@ -545,12 +595,13 @@
         }
         activeItem.reserved = true;
         activeItem.reserved_by = name;
+        activeItem.reserved_msg = msg || null;
         renderGrid();
         closeModal();
       } catch (e) {
         errEl.textContent = e.message || "처리 중 오류가 발생했어요.";
         document.getElementById("rSubmit").disabled = false;
-        document.getElementById("rSubmit").textContent = "중복 방지 몰래 찜하기";
+        document.getElementById("rSubmit").textContent = "몰래 찜하기";
       } finally {
         isSubmitting = false;
       }
@@ -588,12 +639,13 @@
         }
         activeItem.reserved = false;
         activeItem.reserved_by = null;
+        activeItem.reserved_msg = null;
         renderGrid();
         closeModal();
       } catch (e) {
         errEl.textContent = e.message || "취소 중 오류가 발생했어요.";
         document.getElementById("cSubmit").disabled = false;
-        document.getElementById("cSubmit").textContent = "비밀번호 확인하고 찜 취소";
+        document.getElementById("cSubmit").textContent = "찜 취소하기";
       } finally {
         isSubmitting = false;
       }
