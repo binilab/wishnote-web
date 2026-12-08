@@ -1,0 +1,21 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["X86C8S9AXN.kr.moashelf.app"],
+        "components": [
+          {
+            "/": "/",
+            "?": { "s": "?*" },
+            "comment": "Open shared WishNote shelf directly in app"
+          },
+          {
+            "/": "/",
+            "?": { "u": "?*" },
+            "comment": "Open shared WishNote handle directly in app"
+          }
+        ]
+      }
+    ]
+  }
+}
