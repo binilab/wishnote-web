@@ -74,6 +74,27 @@
       padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,0.92); color: #191f28;
     }
     .badge.green { background: var(--green); color: #fff; }
+    .badge.dark { background: rgba(25,31,40,0.88); color: #fff; }
+    .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+    .mode-tab {
+      padding: 10px; border-radius: 10px; border: none; font-size: 13.5px; font-weight: 600;
+      background: var(--soft); color: var(--sub); cursor: pointer;
+    }
+    .mode-tab.active { background: var(--ink); color: var(--bg); }
+    .chip-box {
+      background: var(--soft); border-radius: 12px; padding: 12px; margin-bottom: 12px;
+    }
+    .chip-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 13px; padding: 7px 10px; background: var(--bg); border-radius: 8px; margin-top: 6px;
+    }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+    .count-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .count-btn {
+      padding: 9px; border-radius: 9px; border: none; font-size: 13px; font-weight: 600;
+      background: var(--soft); color: var(--ink); cursor: pointer;
+    }
+    .count-btn.active { background: var(--ink); color: var(--bg); }
     .brand { font-size: 11.5px; font-weight: 600; color: var(--muted); }
     .name { font-size: 14px; font-weight: 500; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .price { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -166,7 +187,11 @@
     ];
 
     let currentItems = [];
+    let currentSlug = "minji-wish";
+    let currentOwnerName = "친구";
     let activeItem = null;
+    let activeModalTab = "reserve";
+    let selectedChipTarget = 4;
     let isSubmitting = false;
 
     function formatKrw(n) {
@@ -193,16 +218,18 @@
       const params = new URLSearchParams(location.search);
       const rawSlug = params.get("s");
       const slug = rawSlug || "minji-wish";
+      currentSlug = slug;
       document.getElementById("deepLinkBtn").href = "wishnote://s/" + encodeURIComponent(slug);
 
       try {
         const res = await fetch(
-          `${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,owner_id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url,objet_type,option_memo,secret_reservations(id,reserver_name,secret_message))`,
+          `${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,owner_id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url,objet_type,option_memo,secret_reservations(id,reserver_name,secret_message),chip_in_participants(id,target_participants,participant_name,amount,message,created_at))`,
           { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
         );
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length > 0) {
           const shelf = rows[0];
+          currentOwnerName = shelf.owner_name || "친구";
           document.getElementById("shelfTitle").textContent = shelf.title || `${shelf.owner_name}의 위시`;
           document.title = `${shelf.title} — wishnote.`;
 
@@ -234,11 +261,15 @@
 
           currentItems = (shelf.wish_items || []).map(w => {
             const resObj = Array.isArray(w.secret_reservations) ? w.secret_reservations[0] : w.secret_reservations;
+            const chips = Array.isArray(w.chip_in_participants) ? w.chip_in_participants : [];
+            const chipTarget = chips.length > 0 ? Number(chips[0].target_participants || 4) : null;
             return {
               ...w,
               image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "./assets/perfume.jpg",
               reserved: Boolean(resObj),
               reserved_by: resObj?.reserver_name || null,
+              chip_target: chipTarget,
+              chip_participants: chips,
               isDemo: false,
             };
           });
@@ -273,21 +304,64 @@
       }
 
       grid.className = "grid";
-      grid.innerHTML = currentItems.map(item => `
+      grid.innerHTML = currentItems.map(item => {
+        const chipCount = (item.chip_participants || []).length;
+        const badgeHtml = item.reserved
+          ? `<span class="badge green">찜 완료</span>`
+          : (item.chip_target ? `<span class="badge dark">같이 사기 ${chipCount}/${item.chip_target}</span>` : "");
+        return `
         <div class="card" onclick="openItem('${escapeHtml(item.id)}')">
           <div class="photo-box ${item.reserved ? "reserved" : ""}">
             <img src="${escapeHtml(item.image_url || "./assets/perfume.jpg")}" alt="${escapeHtml(item.title)}" />
-            ${item.reserved ? `<span class="badge green">찜 완료</span>` : ""}
+            ${badgeHtml}
           </div>
           <div class="brand">${escapeHtml(item.brand)}</div>
           <div class="name">${escapeHtml(item.title)}</div>
           <div class="price">${formatKrw(item.price)}</div>
         </div>
-      `).join("");
+      `;
+      }).join("");
+    }
+
+    function perPersonPrice(total, count) {
+      const p = Number(total || 0);
+      if (p <= 0 || count <= 0) return 0;
+      return Math.ceil(p / count / 100) * 100;
     }
 
     function openItem(id) {
       activeItem = currentItems.find(i => i.id === id);
+      if (!activeItem) return;
+      activeModalTab = activeItem.chip_target ? "chipin" : "reserve";
+      selectedChipTarget = activeItem.chip_target || 4;
+      renderModal();
+      document.getElementById("modalBg").classList.add("open");
+    }
+
+    function switchTab(tab) {
+      activeModalTab = tab;
+      renderModal();
+    }
+
+    function setChipTarget(n) {
+      selectedChipTarget = n;
+      renderModal();
+    }
+
+    function copyChipInvite() {
+      if (!activeItem) return;
+      const target = activeItem.chip_target || selectedChipTarget;
+      const count = (activeItem.chip_participants || []).length;
+      const per = perPersonPrice(activeItem.price, target);
+      const url = `${location.origin}${location.pathname}?s=${encodeURIComponent(currentSlug)}`;
+      const msg = `[비밀] ${currentOwnerName}님 '${activeItem.title}' 같이 사기 (${count}/${target}명${per > 0 ? " · 1인당 " + formatKrw(per) : ""})\n${currentOwnerName}님 없는 단톡방에 공유해요\n${url}`;
+      navigator.clipboard?.writeText(msg).then(() => {
+        const btn = document.getElementById("copyChipBtn");
+        if (btn) btn.textContent = "단톡방 초대 문구를 복사했어요!";
+      }).catch(() => alert(msg));
+    }
+
+    function renderModal() {
       if (!activeItem) return;
       document.getElementById("mTitle").textContent = activeItem.title;
       document.getElementById("mSub").textContent = `${activeItem.brand} · ${formatKrw(activeItem.price)}`;
@@ -295,26 +369,132 @@
 
       if (activeItem.reserved) {
         body.innerHTML = `
-          <div class="banner">${escapeHtml(activeItem.reserved_by || "다른 친구")}님이 먼저 비밀 찜해두었어요.</div>
+          <div class="banner">${escapeHtml(activeItem.reserved_by || "다른 친구")}님이 먼저 몰래 찜해두었어요.</div>
           <div style="margin-bottom:10px">
             <input id="cPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="본인이 찜했다면 취소용 숫자 4자리 입력" />
             <div id="cErr" class="err"></div>
-            <button id="cSubmit" class="btn btn-soft" onclick="submitCancel()">비밀번호 확인하고 찜 취소</button>
+            <button id="cSubmit" class="btn btn-soft" onclick="submitCancel()">찜 취소하기</button>
           </div>
-          ${activeItem.product_url ? `<a class="btn btn-primary" style="display:block;text-align:center;text-decoration:none" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 상품 보기</a>` : ""}
+          ${activeItem.product_url ? `<a class="btn btn-primary" style="display:block;text-align:center;text-decoration:none" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 직접 구매하기 ↗</a>` : ""}
+          <p class="hint">실제 결제·배송은 쇼핑몰에서 직접 진행해요.</p>
         `;
-      } else {
+        return;
+      }
+
+      const memoHtml = activeItem.option_memo
+        ? `<p style="background:var(--soft);padding:10px 12px;border-radius:10px;color:var(--ink)">메모: ${escapeHtml(activeItem.option_memo)}</p>`
+        : "";
+      const tabsHtml = `
+        <div class="mode-tabs">
+          <button class="mode-tab ${activeModalTab === "reserve" ? "active" : ""}" onclick="switchTab('reserve')">혼자 몰래 찜</button>
+          <button class="mode-tab ${activeModalTab === "chipin" ? "active" : ""}" onclick="switchTab('chipin')">친구랑 같이 사기</button>
+        </div>
+      `;
+
+      if (activeModalTab === "reserve") {
         body.innerHTML = `
-          ${activeItem.option_memo ? `<p style="background:var(--soft);padding:10px 12px;border-radius:10px;color:var(--ink)">메모: ${escapeHtml(activeItem.option_memo)}</p>` : ""}
+          ${memoHtml}
+          ${tabsHtml}
           <input id="rName" class="field" maxlength="16" placeholder="내 이름 또는 닉네임 (필수)" />
           <input id="rPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="취소용 숫자 4자리" />
           <input id="rMsg" class="field" maxlength="60" placeholder="다른 친구에게 남길 짧은 메모 (선택)" />
           <div id="rErr" class="err"></div>
-          <button id="rSubmit" class="btn btn-green" onclick="submitReserve()">중복 방지 몰래 찜하기</button>
-          ${activeItem.product_url ? `<a class="btn btn-soft" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰로 이동해 구매하기</a>` : ""}
+          <button id="rSubmit" class="btn btn-green" onclick="submitReserve()">몰래 찜하기</button>
+          ${activeItem.product_url ? `<a class="btn btn-soft" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 직접 구매하기 ↗</a>` : ""}
+          <p class="hint">여기서 몰래 찜해두고, 실제 구매·배송은 쇼핑몰에서 직접 진행해요.</p>
+        `;
+      } else {
+        const chips = activeItem.chip_participants || [];
+        const target = activeItem.chip_target || selectedChipTarget;
+        const per = perPersonPrice(activeItem.price, target);
+        const isFull = chips.length >= target;
+        const listHtml = chips.map(c => `
+          <div class="chip-row">
+            <div><strong>${escapeHtml(c.participant_name)}</strong>${c.message ? ` <span style="color:var(--sub)">${escapeHtml(c.message)}</span>` : ""}</div>
+            <div><strong>${formatKrw(c.amount)}</strong></div>
+          </div>
+        `).join("");
+        const countPicker = !activeItem.chip_target ? `
+          <div class="count-row">
+            ${[2,3,4,5].map(n => `<button class="count-btn ${selectedChipTarget === n ? "active" : ""}" onclick="setChipTarget(${n})">${n}명</button>`).join("")}
+          </div>
+        ` : "";
+
+        body.innerHTML = `
+          ${memoHtml}
+          ${tabsHtml}
+          <div class="chip-box">
+            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700">
+              <span>${per > 0 ? `1인당 ${formatKrw(per)}` : `목표 ${target}명`}</span>
+              <span style="color:var(--green)">${chips.length}/${target}명 참여</span>
+            </div>
+            ${listHtml || `<div style="font-size:12.5px;color:var(--sub);margin-top:6px">아직 참여자가 없어요. 첫 번째로 열어보세요!</div>`}
+            ${chips.length > 0 ? `<button id="copyChipBtn" class="btn btn-primary" style="margin-top:10px;padding:11px;font-size:13.5px" onclick="copyChipInvite()">단톡방에 같이 사기 링크 복사</button>` : ""}
+          </div>
+          ${countPicker}
+          ${!isFull ? `
+            <input id="chName" class="field" maxlength="16" placeholder="참여할 내 이름 (필수)" />
+            <input id="chMsg" class="field" maxlength="60" placeholder="친구들에게 한마디 (선택)" />
+            <div id="chErr" class="err"></div>
+            <button id="chSubmit" class="btn btn-green" onclick="submitChipIn()">같이 사기 참여 (${chips.length + 1}/${target}명)</button>
+          ` : `<div class="banner">목표 인원이 모두 모였어요! 대표 1명이 구매 후 1/N 정산해요.</div>`}
+          ${activeItem.product_url ? `<a class="btn btn-soft" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 직접 구매하기 ↗</a>` : ""}
+          <p class="hint">인원이 모이면 대표 1명이 쇼핑몰에서 구매하고 카톡·토스로 1/N 정산해요.</p>
         `;
       }
-      document.getElementById("modalBg").classList.add("open");
+    }
+
+    async function submitChipIn() {
+      if (isSubmitting || !activeItem) return;
+      const name = (document.getElementById("chName")?.value || "").trim();
+      const msg = (document.getElementById("chMsg")?.value || "").trim();
+      const errEl = document.getElementById("chErr");
+      if (!name || name.length > 16) { errEl.textContent = "이름은 1~16자로 입력해 주세요."; return; }
+
+      const target = activeItem.chip_target || selectedChipTarget;
+      const per = Math.max(100, perPersonPrice(activeItem.price, target));
+      isSubmitting = true;
+      errEl.textContent = "";
+      document.getElementById("chSubmit").disabled = true;
+      document.getElementById("chSubmit").textContent = "참여 저장 중...";
+
+      try {
+        if (!activeItem.isDemo) {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/chip_in_participants`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify({
+              wish_item_id: activeItem.id,
+              target_participants: target,
+              participant_name: name,
+              amount: per,
+              message: msg || null,
+            })
+          });
+          if (!res.ok) throw new Error("서버 저장에 실패했어요. 잠시 후 다시 시도해 주세요.");
+        }
+        activeItem.chip_target = target;
+        activeItem.chip_participants = activeItem.chip_participants || [];
+        activeItem.chip_participants.push({
+          id: String(Date.now()),
+          target_participants: target,
+          participant_name: name,
+          amount: per,
+          message: msg || null,
+        });
+        renderGrid();
+        renderModal();
+      } catch (e) {
+        errEl.textContent = e.message || "참여 중 오류가 발생했어요.";
+        document.getElementById("chSubmit").disabled = false;
+      } finally {
+        isSubmitting = false;
+      }
     }
 
     function closeModal() {
