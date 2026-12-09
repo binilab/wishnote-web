@@ -8,28 +8,37 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://wishnote.dotzip.app/" />
   <meta property="og:title" content="wishnote. — 겹치지 않게 챙기는 위시리스트" />
-  <meta property="og:description" content="친구가 갖고 싶은 선물 보고, 주인 몰래 찜하거나 같이 사기해요." />
+  <meta property="og:description" content="친구가 갖고 싶은 선물 보고, 본인 모르게 미리 찜하거나 같이 사기해요." />
   <meta property="og:image" content="https://wishnote.dotzip.app/assets/airpodspro.jpg" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/KimjungchulScript/KimjungchulScript.css" />
   <style>
     :root {
-      --bg: #ffffff;
-      --soft: #f5f5f7;
-      --ink: #191f28;
-      --sub: #6b7684;
-      --muted: #8b95a1;
-      --accent: #f04452;
-      --green: #00a86b;
-      --line: rgba(0, 0, 0, 0.06);
+      --bg: #f7f7f5;
+      --surface: #ffffff;
+      --soft: #efefec;
+      --ink: #121212;
+      --sub: #63635e;
+      --muted: #8c8c86;
+      --accent: #2455ff;
+      --accent-soft: rgba(36, 85, 255, 0.09);
+      --danger: #dc2626;
+      --green: #0d9468;
+      --line: rgba(0, 0, 0, 0.065);
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0f1012;
-        --soft: #1d1f24;
+        --bg: #0e0f12;
+        --surface: #181a1f;
+        --soft: #23262d;
         --ink: #f5f5f7;
-        --sub: #a6aeba;
-        --muted: #7a828f;
-        --line: rgba(255, 255, 255, 0.09);
+        --sub: #a6acb8;
+        --muted: #7c828e;
+        --accent: #5b82ff;
+        --accent-soft: rgba(91, 130, 255, 0.20);
+        --danger: #f87171;
+        --green: #34d399;
+        --line: rgba(255, 255, 255, 0.11);
       }
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -41,17 +50,23 @@
     }
     .wrap { max-width: 440px; margin: 0 auto; padding: 20px 16px 88px; }
     .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-    .logo { font-size: 22px; font-weight: 700; letter-spacing: -0.04em; display: inline-flex; align-items: baseline; gap: 2px; }
-    .dot { width: 5.5px; height: 5.5px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .logo {
+      font-family: "Kimjungchul Script", "Pretendard", sans-serif;
+      font-size: 27px; font-weight: 700; display: inline-flex; align-items: baseline; gap: 2px;
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: inline-block; }
     .open-app {
-      font-size: 12.5px; font-weight: 600; color: var(--bg); background: var(--ink);
+      font-size: 12.5px; font-weight: 600; color: var(--surface); background: var(--ink);
       padding: 8px 13px; border-radius: 999px; text-decoration: none;
     }
     .header { margin-bottom: 14px; }
-    .title { font-size: 23px; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 5px; }
+    .title {
+      font-family: "Kimjungchul Script", "Pretendard", sans-serif;
+      font-size: 28px; font-weight: 700; margin-bottom: 5px;
+    }
     .meta { font-size: 13px; color: var(--sub); }
     .size-card {
-      background: var(--soft); border-radius: 12px; padding: 11px 14px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px;
       font-size: 12.5px; color: var(--sub); margin-bottom: 14px; display: none;
       line-height: 1.5;
     }
@@ -59,14 +74,14 @@
     .taste-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .taste-chip {
       font-size: 11.5px; font-weight: 600; color: var(--sub);
-      background: var(--bg); padding: 4px 9px; border-radius: 999px;
+      background: var(--soft); padding: 4px 9px; border-radius: 999px;
     }
     .fund-bar {
-      width: 100%; height: 8px; background: var(--bg); border-radius: 999px;
+      width: 100%; height: 8px; background: var(--surface); border-radius: 999px;
       overflow: hidden; margin: 9px 0 6px;
     }
     .fund-fill {
-      height: 100%; border-radius: 999px; background: #d97706;
+      height: 100%; border-radius: 999px; background: var(--accent);
       transition: width 0.3s ease;
     }
     .fund-fill.done { background: var(--green); }
@@ -75,40 +90,44 @@
       font-weight: 600; color: var(--sub); margin-bottom: 4px;
     }
     .banner {
-      background: rgba(0, 168, 107, 0.10); color: var(--green);
+      background: var(--accent-soft); color: var(--accent);
       font-size: 12.5px; font-weight: 600; padding: 11px 14px;
       border-radius: 12px; margin-bottom: 18px;
     }
     .empty {
-      text-align: center; padding: 56px 20px; background: var(--soft);
-      border-radius: 16px; color: var(--sub); font-size: 14px; line-height: 1.6;
+      text-align: center; padding: 56px 20px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 18px; color: var(--sub); font-size: 14px; line-height: 1.6;
     }
-    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 12px; }
-    .card { cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 12px; }
+    .card {
+      cursor: pointer; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 16px; padding: 6px 6px 12px;
+    }
+    .card .brand, .card .name, .card .price { padding: 0 5px; }
     .photo-box {
       position: relative; aspect-ratio: 0.84; border-radius: 12px; overflow: hidden;
-      background: var(--soft); border: 0.75px solid var(--line); margin-bottom: 8px;
+      background: var(--soft); margin-bottom: 8px;
     }
     .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .photo-box.reserved img { opacity: 0.5; }
     .badge {
-      position: absolute; top: 9px; left: 9px; font-size: 10.5px; font-weight: 700;
-      padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,0.92); color: #191f28;
+      position: absolute; top: 8px; left: 8px; font-size: 10.5px; font-weight: 700;
+      padding: 4px 8px; border-radius: 999px; background: var(--accent); color: #fff;
     }
     .badge.green { background: var(--green); color: #fff; }
-    .badge.dark { background: rgba(25,31,40,0.88); color: #fff; }
+    .badge.dark { background: var(--accent); color: #fff; }
     .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
     .mode-tab {
       padding: 10px; border-radius: 10px; border: none; font-size: 13.5px; font-weight: 600;
       background: var(--soft); color: var(--sub); cursor: pointer;
     }
-    .mode-tab.active { background: var(--ink); color: var(--bg); }
+    .mode-tab.active { background: var(--ink); color: var(--surface); }
     .chip-box {
       background: var(--soft); border-radius: 12px; padding: 12px; margin-bottom: 12px;
     }
     .chip-row {
       display: flex; justify-content: space-between; align-items: center;
-      font-size: 13px; padding: 7px 10px; background: var(--bg); border-radius: 8px; margin-top: 6px;
+      font-size: 13px; padding: 7px 10px; background: var(--surface); border-radius: 8px; margin-top: 6px;
     }
     .hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
     .count-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
@@ -116,7 +135,7 @@
       padding: 9px; border-radius: 9px; border: none; font-size: 13px; font-weight: 600;
       background: var(--soft); color: var(--ink); cursor: pointer;
     }
-    .count-btn.active { background: var(--ink); color: var(--bg); }
+    .count-btn.active { background: var(--ink); color: var(--surface); }
     .brand { font-size: 11.5px; font-weight: 600; color: var(--muted); }
     .name { font-size: 14px; font-weight: 500; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .price { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -126,7 +145,7 @@
     }
     .modal-bg.open { display: flex; }
     .sheet {
-      width: 100%; max-width: 440px; background: var(--bg); border-radius: 20px 20px 0 0;
+      width: 100%; max-width: 440px; background: var(--surface); border-radius: 20px 20px 0 0;
       padding: 20px 20px 32px; max-height: 85vh; overflow-y: auto;
     }
     .sheet h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
@@ -139,10 +158,10 @@
       width: 100%; padding: 14px; border-radius: 12px; border: none;
       font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 4px;
     }
-    .btn-primary { background: var(--ink); color: var(--bg); }
+    .btn-primary { background: var(--ink); color: var(--surface); }
     .btn-green { background: var(--green); color: #fff; }
     .btn-soft { background: var(--soft); color: var(--ink); }
-    .err { color: var(--accent); font-size: 12.5px; font-weight: 600; margin-bottom: 8px; }
+    .err { color: var(--danger); font-size: 12.5px; font-weight: 600; margin-bottom: 8px; }
     .footer {
       margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--line);
       display: flex; justify-content: center; gap: 14px; font-size: 12px; color: var(--muted);
@@ -164,7 +183,7 @@
 
     <div class="size-card" id="sizeCard"></div>
 
-    <div class="banner">앱 없이도 바로 몰래 찜할 수 있어요 · 주인에게는 비밀이에요</div>
+    <div class="banner">앱 없이도 바로 찜할 수 있어요 · 본인에겐 비밀이에요</div>
 
     <div id="wishGrid"></div>
 
@@ -506,12 +525,12 @@
           <div class="chip-box">
             <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700">
               <span>${per > 0 ? `1인당 ${formatKrw(per)}` : `목표 ${target}명`}</span>
-              <span style="color:${isFull ? "var(--green)" : "#d97706"}">${chips.length}/${target}명 참여</span>
+              <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${chips.length}/${target}명 참여</span>
             </div>
             <div class="fund-bar"><div class="fund-fill ${isFull ? "done" : ""}" style="width:${pct}%"></div></div>
             <div class="fund-meta">
               <span style="color:${isFull ? "var(--green)" : "var(--sub)"}">${isFull ? "목표 인원 달성!" : (chips.length === 0 ? "첫 번째로 같이 사기를 열어보세요" : `${rem}명만 더 모이면 완료!`)}</span>
-              <span style="color:${isFull ? "var(--green)" : "#d97706"}">${pct}%</span>
+              <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${pct}%</span>
             </div>
             ${listHtml}
             ${chips.length > 0 ? `<button id="copyChipBtn" class="btn btn-primary" style="margin-top:10px;padding:11px;font-size:13.5px" onclick="copyChipInvite()">단톡방에 같이 사기 링크 복사</button>` : ""}
