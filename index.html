@@ -405,7 +405,7 @@
         return `
         <div class="card" onclick="openItem('${escapeHtml(item.id)}')">
           <div class="photo-box ${item.reserved ? "reserved" : ""}">
-            <img src="${escapeHtml(item.image_url || "./assets/perfume.jpg")}" alt="${escapeHtml(item.title)}" />
+            <img src="${escapeHtml(item.image_url || "./assets/perfume.jpg")}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />
             ${badgeHtml}
           </div>
           <div class="brand">${escapeHtml(item.brand)}</div>
