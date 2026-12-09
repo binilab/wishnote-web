@@ -142,18 +142,21 @@
         <span class="badge-admin">ADMIN</span>
       </div>
       <h1>관리자 로그인</h1>
-      <p>허용된 관리자 계정으로만 사용자·신고·문의 내역에 접근할 수 있습니다.</p>
+      <p>허용된 관리자 계정(rladnjsqls94@gmail.com)으로 로그인하면 사용자·신고·문의 내역을 바로 관리할 수 있어요.</p>
 
-      <form id="loginForm">
-        <input id="emailInput" class="field" type="email" placeholder="관리자 이메일" required autocomplete="email" />
-        <input id="passwordInput" class="field" type="password" placeholder="비밀번호" required autocomplete="current-password" />
-        <button id="loginBtn" class="btn btn-primary btn-block" type="submit">이메일로 로그인</button>
-      </form>
-
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <button class="btn btn-soft" style="flex:1" onclick="oauthLogin('google')">Google 로그인</button>
-        <button class="btn btn-soft" style="flex:1" onclick="oauthLogin('kakao')">카카오 로그인</button>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
+        <button class="btn btn-primary btn-block" type="button" onclick="oauthLogin('google')">Google 계정으로 바로 로그인</button>
+        <button class="btn btn-soft btn-block" type="button" onclick="oauthLogin('kakao')">카카오 계정으로 로그인</button>
       </div>
+
+      <details style="margin-top:6px">
+        <summary style="font-size:12.5px;color:var(--muted);cursor:pointer;margin-bottom:10px">이메일 · 비밀번호로 로그인</summary>
+        <form id="loginForm">
+          <input id="emailInput" class="field" type="email" placeholder="관리자 이메일" required autocomplete="email" />
+          <input id="passwordInput" class="field" type="password" placeholder="비밀번호" required autocomplete="current-password" />
+          <button id="loginBtn" class="btn btn-soft btn-block" type="submit">이메일로 로그인</button>
+        </form>
+      </details>
 
       <div id="loginErr" class="err"></div>
     </div>
@@ -211,11 +214,29 @@
       el.style.display = "block";
     }
 
+    let isLoadingOverview = false;
+
+    async function handleSession(session) {
+      if (!session || isLoadingOverview) return;
+      accessToken = session.access_token;
+      if (window.location.hash.includes("access_token") || window.location.search.includes("code=")) {
+        history.replaceState(null, "", window.location.pathname);
+      }
+      isLoadingOverview = true;
+      try {
+        await loadOverview();
+      } finally {
+        isLoadingOverview = false;
+      }
+    }
+
     async function boot() {
+      supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) handleSession(session);
+      });
       const { data } = await supabase.auth.getSession();
       if (data.session) {
-        accessToken = data.session.access_token;
-        await loadOverview();
+        await handleSession(data.session);
       }
     }
 
