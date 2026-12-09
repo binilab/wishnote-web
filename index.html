@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>wishnote. — 친구 위시리스트</title>
+  <title>hint. — 친구 위시리스트</title>
   <meta name="apple-itunes-app" content="app-id=6844153130" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://wishnote.dotzip.app/" />
-  <meta property="og:title" content="wishnote. — 겹치지 않게 챙기는 위시리스트" />
+  <meta property="og:title" content="hint. — 겹치지 않게 챙기는 위시리스트" />
   <meta property="og:description" content="친구가 갖고 싶은 선물 보고, 본인 모르게 미리 찜하거나 같이 사기해요." />
   <meta property="og:image" content="https://wishnote.dotzip.app/assets/airpodspro.jpg" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
@@ -172,8 +172,8 @@
 <body>
   <div class="wrap">
     <div class="top">
-      <div class="logo">wishnote<span class="dot"></span></div>
-      <a class="open-app" id="deepLinkBtn" href="wishnote://s/minji-wish">앱으로 열기</a>
+      <div class="logo">hint<span class="dot"></span></div>
+      <a class="open-app" id="deepLinkBtn" href="hint://s/minji-wish">앱으로 열기</a>
     </div>
 
     <div class="header">
@@ -299,7 +299,7 @@
       } catch (_) {}
 
       currentSlug = slug;
-      document.getElementById("deepLinkBtn").href = "wishnote://s/" + encodeURIComponent(slug);
+      document.getElementById("deepLinkBtn").href = "hint://s/" + encodeURIComponent(slug);
 
       try {
         const res = await fetch(
@@ -311,7 +311,7 @@
           const shelf = rows[0];
           currentOwnerName = shelf.owner_name || "친구";
           document.getElementById("shelfTitle").textContent = shelf.title || `${shelf.owner_name}의 위시`;
-          document.title = `${shelf.title} — wishnote.`;
+          document.title = `${shelf.title} — hint.`;
 
           // 주인의 생일·사이즈·취향 카드 로드
           if (shelf.owner_id) {
@@ -392,7 +392,7 @@
       const grid = document.getElementById("wishGrid");
       if (currentItems.length === 0) {
         grid.className = "";
-        grid.innerHTML = `<div class="empty">아직 공개된 위시가 없거나 비공개 상태예요.<br/>wishnote. 앱에서 로그인 후 공유하면 바로 표시돼요.</div>`;
+        grid.innerHTML = `<div class="empty">아직 공개된 위시가 없거나 비공개 상태예요.<br/>hint. 앱에서 로그인 후 공유하면 바로 표시돼요.</div>`;
         return;
       }
 
