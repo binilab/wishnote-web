@@ -56,6 +56,24 @@
       line-height: 1.5;
     }
     .size-card strong { color: var(--ink); }
+    .taste-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .taste-chip {
+      font-size: 11.5px; font-weight: 600; color: var(--sub);
+      background: var(--bg); padding: 4px 9px; border-radius: 999px;
+    }
+    .fund-bar {
+      width: 100%; height: 8px; background: var(--bg); border-radius: 999px;
+      overflow: hidden; margin: 9px 0 6px;
+    }
+    .fund-fill {
+      height: 100%; border-radius: 999px; background: #d97706;
+      transition: width 0.3s ease;
+    }
+    .fund-fill.done { background: var(--green); }
+    .fund-meta {
+      display: flex; justify-content: space-between; font-size: 11.5px;
+      font-weight: 600; color: var(--sub); margin-bottom: 4px;
+    }
     .banner {
       background: rgba(0, 168, 107, 0.10); color: var(--green);
       font-size: 12.5px; font-weight: 600; padding: 11px 14px;
@@ -294,9 +312,19 @@
                 if (p.ring_size) chips.push(`반지 <strong>${escapeHtml(p.ring_size)}</strong>`);
                 if (chips.length > 0 || p.taste_note) {
                   const card = document.getElementById("sizeCard");
+                  const rawTaste = String(p.taste_note || "").trim();
+                  const tags = rawTaste
+                    ? (rawTaste.includes("#") ? rawTaste.split("#") : rawTaste.split(/[,/\n]/))
+                        .map(s => s.replace(/^[,\s#]+|[,\s#]+$/g, ""))
+                        .filter(Boolean)
+                        .slice(0, 6)
+                    : [];
+                  const tagsHtml = tags.length
+                    ? `<div class="taste-chips">${tags.map(t => `<span class="taste-chip">#${escapeHtml(t)}</span>`).join("")}</div>`
+                    : "";
                   card.innerHTML = [
                     chips.length ? chips.join(" · ") : "",
-                    p.taste_note ? `<div>취향: ${escapeHtml(p.taste_note)}</div>` : ""
+                    tagsHtml
                   ].filter(Boolean).join("");
                   card.style.display = "block";
                 }
@@ -458,6 +486,8 @@
         const target = activeItem.chip_target || selectedChipTarget;
         const per = perPersonPrice(activeItem.price, target);
         const isFull = chips.length >= target;
+        const pct = Math.min(100, Math.round((chips.length / Math.max(1, target)) * 100));
+        const rem = Math.max(0, target - chips.length);
         const listHtml = chips.map(c => `
           <div class="chip-row">
             <div><strong>${escapeHtml(c.participant_name)}</strong>${c.message ? ` <span style="color:var(--sub)">${escapeHtml(c.message)}</span>` : ""}</div>
@@ -476,9 +506,14 @@
           <div class="chip-box">
             <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700">
               <span>${per > 0 ? `1인당 ${formatKrw(per)}` : `목표 ${target}명`}</span>
-              <span style="color:var(--green)">${chips.length}/${target}명 참여</span>
+              <span style="color:${isFull ? "var(--green)" : "#d97706"}">${chips.length}/${target}명 참여</span>
             </div>
-            ${listHtml || `<div style="font-size:12.5px;color:var(--sub);margin-top:6px">아직 참여자가 없어요. 첫 번째로 열어보세요!</div>`}
+            <div class="fund-bar"><div class="fund-fill ${isFull ? "done" : ""}" style="width:${pct}%"></div></div>
+            <div class="fund-meta">
+              <span style="color:${isFull ? "var(--green)" : "var(--sub)"}">${isFull ? "목표 인원 달성!" : (chips.length === 0 ? "첫 번째로 같이 사기를 열어보세요" : `${rem}명만 더 모이면 완료!`)}</span>
+              <span style="color:${isFull ? "var(--green)" : "#d97706"}">${pct}%</span>
+            </div>
+            ${listHtml}
             ${chips.length > 0 ? `<button id="copyChipBtn" class="btn btn-primary" style="margin-top:10px;padding:11px;font-size:13.5px" onclick="copyChipInvite()">단톡방에 같이 사기 링크 복사</button>` : ""}
           </div>
           ${countPicker}
