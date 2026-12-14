@@ -393,7 +393,7 @@
 
       try {
         const res = await fetch(
-          `${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,owner_id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url,objet_type,option_memo,secret_reservations(id,reserver_name,secret_message),chip_in_participants(id,target_participants,participant_name,amount,message,created_at))`,
+          `${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,owner_id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url,objet_type,option_memo,secret_reservations(id,reserver_name,secret_message),chip_in_participants(id,target_participants,participant_name,amount,message,is_paid,payment_link,created_at))`,
           { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
         );
         const rows = await res.json();
@@ -730,12 +730,24 @@
         const isFull = chips.length >= target;
         const pct = Math.min(100, Math.round((chips.length / Math.max(1, target)) * 100));
         const rem = Math.max(0, target - chips.length);
-        const listHtml = chips.map(c => `
+        const paidCount = chips.filter(c => Boolean(c.is_paid)).length;
+        const payLink = chips.map(c => c.payment_link).find(Boolean) || null;
+        const listHtml = chips.map((c, idx) => `
           <div class="chip-row">
-            <div><strong>${escapeHtml(c.participant_name)}</strong>${c.message ? ` <span style="color:var(--sub)">${escapeHtml(c.message)}</span>` : ""}</div>
-            <div><strong>${Number(activeItem.price || 0) > 0 ? formatKrw(c.amount) : "참여 완료"}</strong></div>
+            <div>
+              <strong>${escapeHtml(c.participant_name)}</strong>
+              ${idx === 0 ? `<span style="font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:2px 6px;border-radius:999px;margin-left:4px">총무</span>` : ""}
+              ${c.message ? ` <span style="color:var(--sub)">${escapeHtml(c.message)}</span>` : ""}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <strong>${Number(activeItem.price || 0) > 0 ? formatKrw(c.amount) : "참여"}</strong>
+              <button type="button" onclick="toggleChipPaid('${escapeHtml(c.id)}')" style="border:none;border-radius:999px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;background:${c.is_paid ? "rgba(13,148,104,0.14)" : "var(--soft)"};color:${c.is_paid ? "var(--green)" : "var(--sub)"}">${c.is_paid ? "송금됨 ✓" : "대기"}</button>
+            </div>
           </div>
         `).join("");
+        const payLinkBtn = payLink
+          ? `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px;padding:11px;font-size:13.5px;background:var(--accent);color:#fff" href="${escapeHtml(payLink)}" target="_blank" rel="noopener">토스 · 카카오페이 바로 송금 ↗</a>`
+          : "";
         const countPicker = !activeItem.chip_target ? `
           <div class="count-row">
             ${[2,3,4,5].map(n => `<button class="count-btn ${selectedChipTarget === n ? "active" : ""}" onclick="setChipTarget(${n})">${n}명</button>`).join("")}
@@ -748,7 +760,7 @@
           <div class="chip-box">
             <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700">
               <span>${per > 0 ? `1인당 ${formatKrw(per)}` : `목표 ${target}명`}</span>
-              <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${chips.length}/${target}명 참여</span>
+              <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${chips.length}/${target}명 참여${chips.length > 0 ? ` · 송금 ${paidCount}/${chips.length}` : ""}</span>
             </div>
             <div class="fund-bar"><div class="fund-fill ${isFull ? "done" : ""}" style="width:${pct}%"></div></div>
             <div class="fund-meta">
@@ -756,7 +768,8 @@
               <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${pct}%</span>
             </div>
             ${listHtml}
-            ${chips.length > 0 ? `<button id="copyChipBtn" class="btn btn-primary" style="margin-top:10px;padding:11px;font-size:13.5px" onclick="copyChipInvite()">단톡방에 같이 사기 링크 복사</button>` : ""}
+            ${payLinkBtn}
+            ${chips.length > 0 ? `<button id="copyChipBtn" class="btn btn-primary" style="margin-top:10px;padding:11px;font-size:13.5px" onclick="copyChipInvite()">단톡방에 정산 · 같이 사기 복사</button>` : ""}
           </div>
           ${countPicker}
           ${!isFull ? `
@@ -769,6 +782,30 @@
           <p class="hint">인원이 모이면 대표 1명이 쇼핑몰에서 구매하고 카톡·토스로 1/N 정산해요.</p>
         `;
       }
+    }
+
+    async function toggleChipPaid(chipId) {
+      if (!activeItem) return;
+      const chip = (activeItem.chip_participants || []).find(c => c.id === chipId);
+      if (!chip) return;
+      const nextPaid = !Boolean(chip.is_paid);
+      chip.is_paid = nextPaid;
+      renderModal();
+      if (!activeItem.isDemo && /^[0-9a-f-]{36}$/i.test(chipId)) {
+        try {
+          await fetch(`${SUPABASE_URL}/rest/v1/chip_in_participants?id=eq.${encodeURIComponent(chipId)}`, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify({ is_paid: nextPaid })
+          });
+        } catch (_) {}
+      }
+      showWebToast(nextPaid ? "송금 완료 체크됨" : "송금 대기로 변경됨");
     }
 
     async function submitChipIn() {
