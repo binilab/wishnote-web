@@ -344,10 +344,29 @@
       const params = new URLSearchParams(location.search);
       const rawSlug = params.get("s");
       const rawHandle = params.get("u");
+      const rawCode = params.get("code");
       let slug = rawSlug || "minji-wish";
 
       try {
-        if (!rawSlug && rawHandle) {
+        if (!rawSlug && rawCode) {
+          const cleanCode = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+          const normalizedCode = cleanCode.startsWith("HNT-") ? cleanCode : ("HNT-" + cleanCode.replace(/^HNT/, "").slice(0, 4));
+          const cRes = await fetch(
+            `${SUPABASE_URL}/rest/v1/profiles?friend_code=ilike.${encodeURIComponent(normalizedCode)}&select=id&limit=1`,
+            { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+          );
+          const cRows = await cRes.json();
+          if (Array.isArray(cRows) && cRows[0]?.id) {
+            const sRes = await fetch(
+              `${SUPABASE_URL}/rest/v1/shelves?owner_id=eq.${encodeURIComponent(cRows[0].id)}&is_public=eq.true&select=slug&limit=1`,
+              { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+            );
+            const sRows = await sRes.json();
+            if (Array.isArray(sRows) && sRows[0]?.slug) {
+              slug = sRows[0].slug;
+            }
+          }
+        } else if (!rawSlug && rawHandle) {
           const cleanHandle = rawHandle.replace(/^@/, "").trim().toLowerCase();
           const pRes = await fetch(
             `${SUPABASE_URL}/rest/v1/profiles?handle=ilike.${encodeURIComponent("@" + cleanHandle)}&select=id&limit=1`,
@@ -368,7 +387,9 @@
       } catch (_) {}
 
       currentSlug = slug;
-      document.getElementById("deepLinkBtn").href = "hint://s/" + encodeURIComponent(slug);
+      document.getElementById("deepLinkBtn").href = rawCode
+        ? ("hint://invite?code=" + encodeURIComponent(rawCode.trim().toUpperCase()))
+        : ("hint://s/" + encodeURIComponent(slug));
 
       try {
         const res = await fetch(
@@ -444,7 +465,7 @@
       } catch (_) {}
 
       // 슬러그가 데모 기본값일 때만 샘플 표시, 실제 공유된 미등록 슬러그는 안내 문구 표시
-      if ((!rawSlug && !rawHandle) || rawSlug === "minji-wish" || rawSlug === "minji-birthday") {
+      if ((!rawSlug && !rawHandle && !rawCode) || rawSlug === "minji-wish" || rawSlug === "minji-birthday") {
         document.getElementById("shelfTitle").textContent = "민지의 위시 (예시)";
         currentOwnerName = "민지";
         currentOwnerId = null;
