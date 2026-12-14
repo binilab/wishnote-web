@@ -211,7 +211,7 @@
   <div class="wrap">
     <div class="top">
       <div class="logo">HINT</div>
-      <a class="open-app" id="deepLinkBtn" href="hint://s/minji-wish">앱으로 열기</a>
+      <a class="open-app" id="deepLinkBtn" href="hint://s/minji-wish" onclick="openHintApp(event)">앱으로 열기</a>
     </div>
 
     <div class="header">
@@ -593,6 +593,16 @@
             body: JSON.stringify(payload)
           });
           if (!res.ok) throw new Error("질문 전송에 실패했어요. 잠시 후 다시 시도해 주세요.");
+          // 주인의 아이폰 잠금화면으로 실시간 APNs 푸시 발송 (비동기, 실패해도 질문 전송 유지)
+          fetch(`${SUPABASE_URL}/functions/v1/notify-hint-question`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`
+            },
+            body: JSON.stringify({ owner_id: currentOwnerId, question: input })
+          }).catch(() => {});
         }
         closeQaModal();
         showWebToast("익명으로 힌트 질문을 보냈어요!");
@@ -963,6 +973,18 @@
       } finally {
         isSubmitting = false;
       }
+    }
+
+    function openHintApp(e) {
+      e.preventDefault();
+      const target = document.getElementById("deepLinkBtn")?.getAttribute("href") || "hint://";
+      const started = Date.now();
+      location.href = target;
+      setTimeout(() => {
+        if (!document.hidden && Date.now() - started < 2000) {
+          location.href = "https://apps.apple.com/app/id6844153130";
+        }
+      }, 1100);
     }
 
     loadShelf();
