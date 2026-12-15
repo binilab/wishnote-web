@@ -676,14 +676,23 @@
 
     function copyChipInvite() {
       if (!activeItem) return;
+      const chips = activeItem.chip_participants || [];
       const target = activeItem.chip_target || selectedChipTarget;
-      const count = (activeItem.chip_participants || []).length;
+      const count = chips.length;
       const per = perPersonPrice(activeItem.price, target);
+      const paidNames = chips.filter(c => Boolean(c.is_paid)).map(c => c.participant_name);
+      const waitNames = chips.filter(c => !Boolean(c.is_paid)).map(c => c.participant_name);
+      const statusParts = [];
+      if (paidNames.length) statusParts.push(`송금 완료: ${paidNames.join(", ")}`);
+      if (waitNames.length) statusParts.push(`대기: ${waitNames.join(", ")}`);
+      const statusLine = statusParts.length ? "\n" + statusParts.join(" · ") : "";
+      const payLink = chips.map(c => c.payment_link).find(Boolean);
+      const payLine = payLink ? `\n송금 링크: ${payLink}` : "";
       const url = `${location.origin}${location.pathname}?s=${encodeURIComponent(currentSlug)}`;
-      const msg = `[비밀] ${currentOwnerName}님 '${activeItem.title}' 같이 사기 (${count}/${target}명${per > 0 ? " · 1인당 " + formatKrw(per) : ""})\n${currentOwnerName}님 없는 단톡방에 공유해요\n${url}`;
+      const msg = `[비밀] ${currentOwnerName}님 '${activeItem.title}' 같이 사기 (${count}/${target}명${per > 0 ? " · 1인당 " + formatKrw(per) : ""})${statusLine}${payLine}\n${currentOwnerName}님 없는 단톡방에 공유해요\n${url}`;
       navigator.clipboard?.writeText(msg).then(() => {
         const btn = document.getElementById("copyChipBtn");
-        if (btn) btn.textContent = "단톡방 초대 문구를 복사했어요!";
+        if (btn) btn.textContent = "단톡방 정산 · 초대 문구를 복사했어요!";
       }).catch(() => alert(msg));
     }
 
@@ -833,6 +842,13 @@
       document.getElementById("chSubmit").textContent = "참여 저장 중...";
 
       try {
+        const chipId = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, ch => {
+              const r = (Math.random() * 16) | 0;
+              return (ch === "x" ? r : (r & 0x3) | 0x8).toString(16);
+            });
+        const existingPayLink = (activeItem.chip_participants || []).map(c => c.payment_link).find(Boolean) || null;
         if (!activeItem.isDemo) {
           const res = await fetch(`${SUPABASE_URL}/rest/v1/chip_in_participants`, {
             method: "POST",
@@ -843,11 +859,13 @@
               Prefer: "return=minimal"
             },
             body: JSON.stringify({
+              id: chipId,
               wish_item_id: activeItem.id,
               target_participants: target,
               participant_name: name,
               amount: per,
               message: msg || null,
+              payment_link: existingPayLink,
             })
           });
           if (!res.ok) throw new Error("서버 저장에 실패했어요. 잠시 후 다시 시도해 주세요.");
@@ -855,11 +873,13 @@
         activeItem.chip_target = target;
         activeItem.chip_participants = activeItem.chip_participants || [];
         activeItem.chip_participants.push({
-          id: String(Date.now()),
+          id: chipId,
           target_participants: target,
           participant_name: name,
           amount: per,
           message: msg || null,
+          is_paid: false,
+          payment_link: existingPayLink,
         });
         renderGrid();
         renderModal();

@@ -12,7 +12,12 @@
           {
             "/": "/",
             "?": { "u": "?*" },
-            "comment": "Open shared WishNote handle directly in app"
+            "comment": "Open shared HINT handle directly in app"
+          },
+          {
+            "/": "/",
+            "?": { "code": "?*" },
+            "comment": "Open HINT QR invite code directly in app"
           }
         ]
       }
