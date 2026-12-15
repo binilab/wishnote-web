@@ -147,7 +147,16 @@
       background: var(--soft); margin-bottom: 8px;
     }
     .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .photo-box.reserved img { opacity: 0.5; }
+    .photo-box.reserved img, .photo-box.reserved .photo-placeholder { opacity: 0.5; }
+    .photo-placeholder {
+      width: 100%; height: 100%; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 7px;
+      background: var(--soft); color: var(--sub);
+    }
+    .photo-placeholder svg { width: 28px; height: 28px; opacity: 0.55; }
+    .photo-placeholder span {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.16em; opacity: 0.42;
+    }
     .badge {
       position: absolute; top: 8px; left: 8px; font-size: 10.5px; font-weight: 700;
       padding: 4px 8px; border-radius: 999px; background: var(--accent); color: #fff;
@@ -450,7 +459,7 @@
             const chipTarget = chips.length > 0 ? Number(chips[0].target_participants || 4) : null;
             return {
               ...w,
-              image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "./assets/perfume.jpg",
+              image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "",
               reserved: Boolean(resObj),
               reserved_by: resObj?.reserver_name || null,
               reserved_msg: resObj?.secret_message || null,
@@ -635,10 +644,13 @@
         const badgeHtml = item.reserved
           ? `<span class="badge green">찜 완료</span>`
           : (item.chip_target ? `<span class="badge dark">같이 사기 ${chipCount}/${item.chip_target}</span>` : "");
+        const photoHtml = item.image_url
+          ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />`
+          : `<div class="photo-placeholder" aria-label="기본 위시 이미지"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5" rx="1"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg><span>HINT</span></div>`;
         return `
         <div class="card" onclick="openItem('${escapeHtml(item.id)}')">
           <div class="photo-box ${item.reserved ? "reserved" : ""}">
-            <img src="${escapeHtml(item.image_url || "./assets/perfume.jpg")}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />
+            ${photoHtml}
             ${badgeHtml}
           </div>
           <div class="brand">${escapeHtml(item.brand)}</div>
