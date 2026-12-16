@@ -9,7 +9,7 @@
   <meta property="og:url" content="https://hint.dotzip.app/" />
   <meta property="og:title" content="HINT — 겹치지 않게 챙기는 위시리스트" />
   <meta property="og:description" content="친구가 갖고 싶은 선물 보고, 본인 모르게 미리 찜하거나 익명으로 선물 힌트를 물어보세요." />
-  <meta property="og:image" content="https://hint.dotzip.app/assets/airpodspro.jpg" />
+  <meta property="og:image" content="https://hint.dotzip.app/assets/hint-og.jpg" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <style>
     :root {
@@ -299,19 +299,6 @@
     const SUPABASE_URL = "https://ifrnwtnkotgxrcpniqgm.supabase.co";
     const SUPABASE_KEY = "sb_publishable_CCzmUVXcDZ9mpbH2Sx4vww_CO9ccnXF";
 
-    const OBJET_FALLBACK = {
-      perfume: "./assets/perfume.jpg",
-      lipBalm: "./assets/handcream.jpg",
-      knit: "./assets/knit.jpg",
-      miniBag: "./assets/knit.jpg",
-      mug: "./assets/mug.jpg",
-      headphone: "./assets/headphone.jpg",
-      earbuds: "./assets/airpodspro.jpg",
-      keyring: "./assets/bear.jpg",
-      candle: "./assets/handcream.jpg",
-      book: "./assets/mug.jpg",
-    };
-
     const fallbackItems = [
       { id: "w-1", brand: "Apple", title: "에어팟 프로 2 (USB-C)", price: 349000, image_url: "./assets/airpodspro.jpg", product_url: "https://www.apple.com/kr", isDemo: true },
       { id: "w-2", brand: "젤리캣", title: "바솔로뮤 베어 키링", price: 42000, image_url: "./assets/bear.jpg", product_url: "https://www.29cm.co.kr", isDemo: true },
@@ -428,7 +415,8 @@
 
             currentItems = (shelf.wish_items || []).map(w => ({
               ...w,
-              image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "",
+              // 사진이 없는 위시에 다른 상품 사진을 대신 넣으면 실제 상품으로 오해할 수 있어 기본 카드로 둔다.
+              image_url: safeHttpUrl(w.image_url),
               isDemo: false,
             }));
             renderGrid();

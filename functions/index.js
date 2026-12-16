@@ -1,6 +1,6 @@
 const SUPABASE_URL = "https://ifrnwtnkotgxrcpniqgm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_CCzmUVXcDZ9mpbH2Sx4vww_CO9ccnXF";
-const DEFAULT_IMG = "https://hint.dotzip.app/assets/airpodspro.jpg";
+const DEFAULT_IMG = "https://hint.dotzip.app/assets/hint-og.jpg";
 
 function escapeAttr(str) {
   return String(str || "")
@@ -43,33 +43,34 @@ export async function onRequest(context) {
   try {
     let slug = rawSlug || "";
     const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` };
+    const rpc = async (name, params) => {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(params)
+      });
+      return res.ok ? res.json() : null;
+    };
 
-    if (!slug && rawCode) {
-      const clean = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
-      const code = clean.startsWith("HNT-") ? clean : "HNT-" + clean.replace(/^HNT/, "").slice(0, 4);
-      const pRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/profiles?friend_code=ilike.${encodeURIComponent(code)}&select=id&limit=1`,
-        { headers }
-      );
-      const pRows = await pRes.json();
-      if (Array.isArray(pRows) && pRows[0]?.id) {
-        const sRes = await fetch(
-          `${SUPABASE_URL}/rest/v1/shelves?owner_id=eq.${encodeURIComponent(pRows[0].id)}&is_public=eq.true&select=slug&limit=1`,
+    // 링크(slug) 없이 초대 코드 · 아이디로 들어오면 전체 공개 폴더만 찾는다. (친구 공개 폴더는 로그인 없이 목록으로 안 보인다)
+    if (!slug && (rawCode || rawHandle)) {
+      let ownerId = null;
+      if (rawCode) {
+        const clean = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+        const code = clean.startsWith("HNT-") ? clean : "HNT-" + clean.replace(/^HNT/, "").slice(0, 4);
+        ownerId = await rpc("find_profile_by_friend_code", { p_code: code });
+      } else {
+        const clean = rawHandle.replace(/^@/, "").trim().toLowerCase().replace(/[\\%_]/g, (m) => "\\" + m);
+        const pRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/profiles?handle=ilike.${encodeURIComponent("@" + clean)}&select=id&limit=1`,
           { headers }
         );
-        const sRows = await sRes.json();
-        if (Array.isArray(sRows) && sRows[0]?.slug) slug = sRows[0].slug;
+        const pRows = await pRes.json();
+        ownerId = Array.isArray(pRows) && pRows[0]?.id ? pRows[0].id : null;
       }
-    } else if (!slug && rawHandle) {
-      const clean = rawHandle.replace(/^@/, "").trim().toLowerCase();
-      const pRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/profiles?handle=ilike.${encodeURIComponent("@" + clean)}&select=id&limit=1`,
-        { headers }
-      );
-      const pRows = await pRes.json();
-      if (Array.isArray(pRows) && pRows[0]?.id) {
+      if (ownerId) {
         const sRes = await fetch(
-          `${SUPABASE_URL}/rest/v1/shelves?owner_id=eq.${encodeURIComponent(pRows[0].id)}&is_public=eq.true&select=slug&limit=1`,
+          `${SUPABASE_URL}/rest/v1/shelves?owner_id=eq.${encodeURIComponent(ownerId)}&select=slug&order=created_at.asc&limit=1`,
           { headers }
         );
         const sRows = await sRes.json();
@@ -79,25 +80,15 @@ export async function onRequest(context) {
 
     if (!slug) return assetResponse;
 
-    const shelfRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&is_public=eq.true&select=id,owner_id,title,owner_name,wish_items(title,priority,image_url)&limit=1`,
-      { headers }
-    );
-    const shelves = await shelfRes.json();
-    const shelf = Array.isArray(shelves) ? shelves[0] : null;
+    // 친구 공개 폴더는 테이블로 읽을 수 없어 공유 링크 전용 RPC로 폴더 · 주인 생일을 함께 받는다.
+    const shared = await rpc("get_shared_shelf", { p_slug: slug });
+    const shelf = shared?.shelf;
     if (!shelf) return assetResponse;
 
     let ddayBadge = "";
-    if (shelf.owner_id) {
-      const profRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(shelf.owner_id)}&select=birthday&limit=1`,
-        { headers }
-      );
-      const profRows = await profRes.json();
-      const days = daysUntilBirthday(profRows?.[0]?.birthday);
-      if (days !== null && days <= 30) {
-        ddayBadge = days === 0 ? " (생일 D-DAY)" : ` (생일 D-${days})`;
-      }
+    const days = daysUntilBirthday(shared.owner?.birthday);
+    if (days !== null && days <= 30) {
+      ddayBadge = days === 0 ? " (생일 D-DAY)" : ` (생일 D-${days})`;
     }
 
     const items = Array.isArray(shelf.wish_items) ? shelf.wish_items : [];
