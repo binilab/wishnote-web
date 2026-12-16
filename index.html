@@ -570,6 +570,15 @@
       const errEl = document.getElementById("qaErr");
       if (input.length < 2) { errEl.textContent = "질문을 2자 이상 입력해 주세요."; return; }
       if (input.length > 160) { errEl.textContent = "질문은 160자 이내로 입력해 주세요."; return; }
+      if (containsBlockedWords(input) || containsAccountNumber(input)) {
+        errEl.textContent = QA_REJECT_MESSAGES.hint_question_blocked;
+        return;
+      }
+      if (!currentOwnerId) {
+        closeQaModal();
+        showWebToast("예시 위시라 실제로 보내지지 않아요.");
+        return;
+      }
 
       const selId = document.getElementById("qaItemSelect")?.value || "";
       const matched = currentItems.find(i => i.id === selId) || null;
@@ -582,11 +591,11 @@
 
       try {
         if (currentOwnerId) {
+          // 위시 이름은 보내지 않는다. 알림 문구가 조작되지 않게 서버 트리거가 실제 위시에서 채운다.
           const payload = {
             owner_id: currentOwnerId,
             shelf_id: currentShelfId,
             wish_item_id: matched && !matched.isDemo ? matched.id : null,
-            wish_item_title: matched ? matched.title : null,
             question: input
           };
           const res = await fetch(`${SUPABASE_URL}/rest/v1/wish_questions`, {
@@ -599,7 +608,10 @@
             },
             body: JSON.stringify(payload)
           });
-          if (!res.ok) throw new Error("질문 전송에 실패했어요. 잠시 후 다시 시도해 주세요.");
+          if (!res.ok) {
+            const body = await res.json().catch(() => null);
+            throw new Error(QA_REJECT_MESSAGES[body && body.message] || "질문 전송에 실패했어요. 잠시 후 다시 시도해 주세요.");
+          }
           // 주인의 아이폰 잠금화면으로 실시간 APNs 푸시 발송 (비동기, 실패해도 질문 전송 유지)
           fetch(`${SUPABASE_URL}/functions/v1/notify-hint-question`, {
             method: "POST",
@@ -725,6 +737,26 @@
     const myChipInKey = id => `hint.chipin.${id}`;
 
     // 계좌번호 · 카드번호 · 전화번호처럼 10~16자리로 이어지는 숫자 (서버 private.contains_account_number와 같은 규칙)
+    // 익명 질문 금칙어. 앱(ReservationPolicy.blockedWords) · 서버(private.contains_blocked_words)와 같이 맞춘다.
+    const BLOCKED_WORDS = [
+      "시발", "씨발", "씨빨", "시빨", "씹새", "ㅅㅂ", "ㅆㅂ", "병신", "븅신", "ㅂㅅ",
+      "개새끼", "존나", "좆", "닥쳐", "뒤져라", "죽어라", "죽여버",
+      "미친년", "미친놈", "창녀", "느금",
+      "fuck", "shit", "bitch"
+    ];
+
+    const QA_REJECT_MESSAGES = {
+      hint_questions_closed: "지금은 익명 질문을 받지 않고 있어요.",
+      hint_question_blocked: "욕설이나 계좌번호가 들어간 질문은 보낼 수 없어요.",
+      hint_question_duplicate: "같은 질문을 이미 보냈어요.",
+      hint_question_rate_limited: "질문이 너무 많이 몰렸어요. 잠시 후 다시 보내 주세요."
+    };
+
+    function containsBlockedWords(text) {
+      const compact = String(text || "").toLowerCase().replace(/[\s\p{P}\p{S}0-9]/gu, "");
+      return compact.length > 0 && BLOCKED_WORDS.some(word => compact.includes(word));
+    }
+
     function containsAccountNumber(text) {
       const matches = String(text || "").match(/[0-9][0-9 -]{8,24}[0-9]/g) || [];
       return matches.some(m => {
