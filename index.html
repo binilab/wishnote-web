@@ -149,7 +149,6 @@
       box-shadow: inset 0 0 0 1px var(--line);
     }
     .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .photo-box.reserved img, .photo-box.reserved .photo-placeholder { opacity: 0.48; }
     .photo-placeholder {
       width: 100%; height: 100%; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 7px;
@@ -180,6 +179,21 @@
       font-size: 13px; padding: 7px 10px; background: var(--surface); border-radius: 8px; margin-top: 6px;
     }
     .hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+    .paid-btn {
+      border: none; border-radius: 999px; padding: 4px 8px; font-size: 11px; font-weight: 700;
+      background: var(--soft); color: var(--sub); cursor: pointer;
+    }
+    .paid-btn.paid { background: rgba(13, 148, 104, 0.14); color: var(--green); }
+    span.paid-btn { cursor: default; }
+    .tag-organizer {
+      font-size: 10px; font-weight: 700; color: var(--accent); background: var(--accent-soft);
+      padding: 2px 6px; border-radius: 999px; margin-left: 4px;
+    }
+    .tag-me { font-size: 10px; font-weight: 600; color: var(--sub); margin-left: 4px; }
+    .link-btn {
+      display: block; width: 100%; background: none; border: none; padding: 10px 0 2px;
+      font-size: 12.5px; color: var(--sub); text-decoration: underline; cursor: pointer;
+    }
     .count-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
     .count-btn {
       padding: 9px; border-radius: 9px; border: none; font-size: 13px; font-weight: 600;
@@ -299,10 +313,10 @@
     };
 
     const fallbackItems = [
-      { id: "w-1", brand: "Apple", title: "에어팟 프로 2 (USB-C)", price: 349000, image_url: "./assets/airpodspro.jpg", product_url: "https://www.apple.com/kr", reserved: true, reserved_by: "지은", isDemo: true },
-      { id: "w-2", brand: "젤리캣", title: "바솔로뮤 베어 키링", price: 42000, image_url: "./assets/bear.jpg", product_url: "https://www.29cm.co.kr", reserved: false, isDemo: true },
-      { id: "w-3", brand: "Apple", title: "에어팟 맥스 스타라이트", price: 769000, image_url: "./assets/headphone.jpg", product_url: "https://www.apple.com/kr", reserved: false, isDemo: true },
-      { id: "w-4", brand: "탬버린즈", title: "퍼퓸 카모 11ml", price: 42000, image_url: "./assets/perfume.jpg", product_url: "https://www.tamburins.com", reserved: false, isDemo: true },
+      { id: "w-1", brand: "Apple", title: "에어팟 프로 2 (USB-C)", price: 349000, image_url: "./assets/airpodspro.jpg", product_url: "https://www.apple.com/kr", isDemo: true },
+      { id: "w-2", brand: "젤리캣", title: "바솔로뮤 베어 키링", price: 42000, image_url: "./assets/bear.jpg", product_url: "https://www.29cm.co.kr", isDemo: true },
+      { id: "w-3", brand: "Apple", title: "에어팟 맥스 스타라이트", price: 769000, image_url: "./assets/headphone.jpg", product_url: "https://www.apple.com/kr", isDemo: true },
+      { id: "w-4", brand: "탬버린즈", title: "퍼퓸 카모 11ml", price: 42000, image_url: "./assets/perfume.jpg", product_url: "https://www.tamburins.com", isDemo: true },
     ];
 
     let currentItems = [];
@@ -313,6 +327,8 @@
     let currentHintQAs = [];
     let activeItem = null;
     let activeModalTab = "reserve";
+    let activeCancelOpen = false;
+    let activeChipGroup = null;
     let selectedChipTarget = 4;
     let isSubmitting = false;
 
@@ -323,17 +339,6 @@
 
     function escapeHtml(text) {
       return String(text || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[s]));
-    }
-
-    // iOS ReservationPolicy.hashPin과 동일한 FNV-1a 해시
-    function hashPin(pin) {
-      const bytes = new TextEncoder().encode("moashelf:ios:v1:" + pin);
-      let hash = 2166136261 >>> 0;
-      for (const b of bytes) {
-        hash ^= b;
-        hash = Math.imul(hash, 16777619) >>> 0;
-      }
-      return "fnv1a_" + hash.toString(16).padStart(8, "0");
     }
 
     function formatBirthdayDday(raw) {
@@ -405,7 +410,7 @@
 
       try {
         const res = await fetch(
-          `${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,owner_id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url,objet_type,option_memo,secret_reservations(id,reserver_name,secret_message),chip_in_participants(id,target_participants,participant_name,amount,message,is_paid,payment_link,created_at))`,
+          `${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,owner_id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url,objet_type,option_memo)`,
           { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
         );
         const rows = await res.json();
@@ -456,21 +461,11 @@
               .catch(() => {});
           }
 
-          currentItems = (shelf.wish_items || []).map(w => {
-            const resObj = Array.isArray(w.secret_reservations) ? w.secret_reservations[0] : w.secret_reservations;
-            const chips = Array.isArray(w.chip_in_participants) ? w.chip_in_participants : [];
-            const chipTarget = chips.length > 0 ? Number(chips[0].target_participants || 4) : null;
-            return {
-              ...w,
-              image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "",
-              reserved: Boolean(resObj),
-              reserved_by: resObj?.reserver_name || null,
-              reserved_msg: resObj?.secret_message || null,
-              chip_target: chipTarget,
-              chip_participants: chips,
-              isDemo: false,
-            };
-          });
+          currentItems = (shelf.wish_items || []).map(w => ({
+            ...w,
+            image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "",
+            isDemo: false,
+          }));
           renderGrid();
           return;
         }
@@ -643,16 +638,16 @@
 
       grid.className = "grid";
       grid.innerHTML = currentItems.map(item => {
-        const chipCount = (item.chip_participants || []).length;
-        const badgeHtml = item.reserved
-          ? `<span class="badge green">찜 완료</span>`
-          : (item.chip_target ? `<span class="badge dark">같이 사기 ${chipCount}/${item.chip_target}</span>` : "");
+        // 웹에서는 방문자가 위시 주인인지 알 수 없어서 찜 여부를 표시하지 않고, 이 기기에서 내가 한 것만 보여준다.
+        const badgeHtml = readLocal(myReservationKey(item.id))
+          ? `<span class="badge green">내가 찜함</span>`
+          : (readLocal(myChipInKey(item.id)) ? `<span class="badge dark">같이 사기 참여 중</span>` : "");
         const photoHtml = item.image_url
           ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />`
           : `<div class="photo-placeholder" aria-label="기본 위시 이미지"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5" rx="1"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg><span>HINT</span></div>`;
         return `
         <div class="card" onclick="openItem('${escapeHtml(item.id)}')">
-          <div class="photo-box ${item.reserved ? "reserved" : ""}">
+          <div class="photo-box">
             ${photoHtml}
             ${badgeHtml}
           </div>
@@ -670,18 +665,105 @@
       return Math.ceil(p / count / 100) * 100;
     }
 
+    // ---- 찜 · 같이 사기 (supabase/migrations/20261216_lock_down_gift_reservations_and_chip_in.sql RPC) ----
+
+    const GIFT_STATUS_MESSAGES = {
+      already_reserved: "이미 다른 친구가 몰래 찜해둔 선물이에요.",
+      chip_in_active: "이미 친구들이 같이 사기로 준비 중인 선물이에요. '친구랑 같이 사기'에서 합류할 수 있어요.",
+      received: "이미 선물 받은 상품이에요.",
+      not_found: "위시를 찾지 못했어요. 새로고침 후 다시 시도해 주세요.",
+      own_item: "내 위시에는 찜하거나 같이 사기를 열 수 없어요.",
+      invalid_name: "이름은 1~16자로 입력해 주세요.",
+      invalid_pin: "비밀번호는 숫자 4자리로 입력해 주세요.",
+      invalid_message: "메모가 너무 길어요.",
+      account_number: "계좌번호·전화번호 같은 긴 숫자는 적을 수 없어요.",
+      rate_limited: "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",
+      not_reserved: "현재 찜 되어 있지 않은 상품이에요.",
+      pin_mismatch: "비밀번호 4자리가 일치하지 않아요.",
+      locked: "비밀번호를 여러 번 틀려서 15분 뒤에 다시 시도할 수 있어요.",
+      full: "이미 목표 인원이 모두 모였어요.",
+      duplicate_name: "같은 이름으로 이미 참여한 친구가 있어요. 다른 이름을 써 주세요.",
+      already_joined: "이미 같이 사기에 참여했어요.",
+      not_member: "같이 사기에 참여한 친구만 볼 수 있어요.",
+      forbidden: "총무 또는 본인만 바꿀 수 있어요.",
+      invalid_link: "토스(toss.me) 또는 카카오페이 송금 링크만 등록할 수 있어요."
+    };
+
+    function giftMessage(status) {
+      return GIFT_STATUS_MESSAGES[status] || "처리 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.";
+    }
+
+    async function callRpc(name, params) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`
+        },
+        body: JSON.stringify(params)
+      });
+      if (!res.ok) {
+        throw new Error(res.status === 429 ? giftMessage("rate_limited") : "서버 연결에 실패했어요. 잠시 후 다시 시도해 주세요.");
+      }
+      return res.json();
+    }
+
+    // 이 기기에서 내가 찜하거나 참여한 기록 (서버는 비로그인 방문자에게 찜 상태를 내려주지 않는다)
+    function readLocal(key) {
+      try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (_) { return null; }
+    }
+
+    function writeLocal(key, value) {
+      try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify(value));
+      } catch (_) {}
+    }
+
+    const myReservationKey = id => `hint.reservation.${id}`;
+    const myChipInKey = id => `hint.chipin.${id}`;
+
+    // 계좌번호 · 카드번호 · 전화번호처럼 10~16자리로 이어지는 숫자 (서버 private.contains_account_number와 같은 규칙)
+    function containsAccountNumber(text) {
+      const matches = String(text || "").match(/[0-9][0-9 -]{8,24}[0-9]/g) || [];
+      return matches.some(m => {
+        const digits = m.replace(/[^0-9]/g, "").length;
+        return digits >= 10 && digits <= 16;
+      });
+    }
+
+    function safeHttpUrl(url) {
+      return /^https?:\/\//i.test(String(url || "")) ? String(url) : "";
+    }
+
+    function safePaymentLink(url) {
+      return /^https:\/\/(toss\.me|qr\.kakaopay\.com|link\.kakaopay\.com|kko\.kakao\.com)\/\S+$/i.test(String(url || "")) ? String(url) : "";
+    }
+
+    function productLinkHtml(btnClass, extraStyle) {
+      const url = safeHttpUrl(activeItem && activeItem.product_url);
+      if (!url) return "";
+      return `<a class="btn ${btnClass}" style="display:block;text-align:center;text-decoration:none;${extraStyle || ""}" href="${escapeHtml(url)}" target="_blank" rel="noopener">쇼핑몰에서 직접 구매하기 ↗</a>`;
+    }
+
     function openItem(id) {
       activeItem = currentItems.find(i => i.id === id);
       if (!activeItem) return;
-      activeModalTab = activeItem.chip_target ? "chipin" : "reserve";
-      selectedChipTarget = activeItem.chip_target || 4;
+      activeModalTab = readLocal(myChipInKey(activeItem.id)) ? "chipin" : "reserve";
+      activeCancelOpen = false;
+      activeChipGroup = null;
+      selectedChipTarget = 4;
       renderModal();
       document.getElementById("modalBg").classList.add("open");
+      if (activeModalTab === "chipin") loadMyChipGroup();
     }
 
     function switchTab(tab) {
       activeModalTab = tab;
+      activeCancelOpen = false;
       renderModal();
+      if (tab === "chipin") loadMyChipGroup();
     }
 
     function setChipTarget(n) {
@@ -689,26 +771,124 @@
       renderModal();
     }
 
+    function openCancelForm() {
+      activeCancelOpen = true;
+      renderModal();
+    }
+
+    async function loadMyChipGroup() {
+      if (!activeItem || activeItem.isDemo) return;
+      const mine = readLocal(myChipInKey(activeItem.id));
+      if (!mine) return;
+      const itemId = activeItem.id;
+      try {
+        const data = await callRpc("get_chip_in_group", { p_wish_item_id: itemId, p_participant_token: mine.token });
+        if (!activeItem || activeItem.id !== itemId) return;
+        if (data.status === "ok") {
+          activeChipGroup = data.group;
+        } else {
+          // 서버에서 참여가 사라졌으면(취소 등) 이 기기 기록도 지운다
+          writeLocal(myChipInKey(itemId), null);
+          activeChipGroup = null;
+        }
+        renderGrid();
+        renderModal();
+      } catch (_) {}
+    }
+
     function copyChipInvite() {
-      if (!activeItem) return;
-      const chips = activeItem.chip_participants || [];
-      const target = activeItem.chip_target || selectedChipTarget;
-      const count = chips.length;
+      if (!activeItem || !activeChipGroup) return;
+      const members = activeChipGroup.participants || [];
+      const target = Number(activeChipGroup.target_participants || members.length || 2);
       const per = perPersonPrice(activeItem.price, target);
-      const paidNames = chips.filter(c => Boolean(c.is_paid)).map(c => c.participant_name);
-      const waitNames = chips.filter(c => !Boolean(c.is_paid)).map(c => c.participant_name);
+      const paidNames = members.filter(m => Boolean(m.is_paid)).map(m => m.participant_name);
+      const waitNames = members.filter(m => !m.is_paid).map(m => m.participant_name);
       const statusParts = [];
       if (paidNames.length) statusParts.push(`송금 완료: ${paidNames.join(", ")}`);
       if (waitNames.length) statusParts.push(`대기: ${waitNames.join(", ")}`);
       const statusLine = statusParts.length ? "\n" + statusParts.join(" · ") : "";
-      const payLink = chips.map(c => c.payment_link).find(Boolean);
+      const payLink = safePaymentLink(activeChipGroup.payment_link);
       const payLine = payLink ? `\n송금 링크: ${payLink}` : "";
       const url = `${location.origin}${location.pathname}?s=${encodeURIComponent(currentSlug)}`;
-      const msg = `[비밀] ${currentOwnerName}님 '${activeItem.title}' 같이 사기 (${count}/${target}명${per > 0 ? " · 1인당 " + formatKrw(per) : ""})${statusLine}${payLine}\n${currentOwnerName}님 없는 단톡방에 공유해요\n${url}`;
+      const msg = `[비밀] ${currentOwnerName}님 '${activeItem.title}' 같이 사기 (${members.length}/${target}명${per > 0 ? " · 1인당 " + formatKrw(per) : ""})${statusLine}${payLine}\n${currentOwnerName}님 없는 단톡방에 공유해요\n${url}`;
       navigator.clipboard?.writeText(msg).then(() => {
         const btn = document.getElementById("copyChipBtn");
         if (btn) btn.textContent = "단톡방 정산 · 초대 문구를 복사했어요!";
       }).catch(() => alert(msg));
+    }
+
+    function cancelFormHtml() {
+      return `
+        <div style="margin-bottom:10px">
+          <input id="cPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="찜할 때 정한 숫자 4자리" />
+          <div id="cErr" class="err"></div>
+          <button id="cSubmit" class="btn btn-soft" onclick="submitCancel()">찜 취소하기</button>
+        </div>
+      `;
+    }
+
+    function chipGroupHtml(group) {
+      const members = group.participants || [];
+      const target = Number(group.target_participants || members.length || 2);
+      const per = perPersonPrice(activeItem.price, target);
+      const isFull = members.length >= target;
+      const pct = Math.min(100, Math.round((members.length / Math.max(1, target)) * 100));
+      const rem = Math.max(0, target - members.length);
+      const paidCount = members.filter(m => Boolean(m.is_paid)).length;
+      const me = members.find(m => m.is_mine);
+      const iAmOrganizer = Boolean(me && me.is_organizer);
+      const payLink = safePaymentLink(group.payment_link);
+      const listHtml = members.map(m => {
+        const paidLabel = m.is_paid ? "송금됨 ✓" : "대기";
+        const paidControl = (iAmOrganizer || m.is_mine)
+          ? `<button type="button" class="paid-btn ${m.is_paid ? "paid" : ""}" onclick="toggleChipPaid('${escapeHtml(m.id)}')">${paidLabel}</button>`
+          : `<span class="paid-btn ${m.is_paid ? "paid" : ""}">${paidLabel}</span>`;
+        return `
+          <div class="chip-row">
+            <div>
+              <strong>${escapeHtml(m.participant_name)}</strong>
+              ${m.is_organizer ? `<span class="tag-organizer">총무</span>` : ""}
+              ${m.is_mine ? `<span class="tag-me">나</span>` : ""}
+              ${m.message ? ` <span style="color:var(--sub)">${escapeHtml(m.message)}</span>` : ""}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <strong>${Number(activeItem.price || 0) > 0 ? formatKrw(m.amount) : "참여"}</strong>
+              ${paidControl}
+            </div>
+          </div>
+        `;
+      }).join("");
+      const payLinkBtn = payLink
+        ? `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px;padding:11px;font-size:13.5px;background:var(--accent);color:#fff" href="${escapeHtml(payLink)}" target="_blank" rel="noopener">토스 · 카카오페이 바로 송금 ↗</a>`
+        : "";
+      const linkEditor = iAmOrganizer ? `
+        <div style="margin-top:10px">
+          <input id="payLinkInput" class="field" type="url" inputmode="url" maxlength="180" placeholder="https://toss.me/아이디 또는 카카오페이 송금 링크" value="${escapeHtml(payLink)}" />
+          <div id="payLinkErr" class="err"></div>
+          <button type="button" class="btn btn-soft" style="padding:11px;font-size:13.5px" onclick="savePaymentLink()">송금 링크 저장</button>
+          <p class="hint">계좌번호는 저장하지 않아요. 송금 링크는 총무만 바꿀 수 있어요.</p>
+        </div>
+      ` : "";
+      return `
+        <div class="chip-box">
+          <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700">
+            <span>${per > 0 ? `1인당 ${formatKrw(per)}` : `목표 ${target}명`}</span>
+            <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${members.length}/${target}명 참여 · 송금 ${paidCount}/${members.length}</span>
+          </div>
+          <div class="fund-bar"><div class="fund-fill ${isFull ? "done" : ""}" style="width:${pct}%"></div></div>
+          <div class="fund-meta">
+            <span style="color:${isFull ? "var(--green)" : "var(--sub)"}">${isFull ? "목표 인원 달성!" : `${rem}명만 더 모이면 완료!`}</span>
+            <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${pct}%</span>
+          </div>
+          ${listHtml}
+          ${payLinkBtn}
+          ${linkEditor}
+          <button id="copyChipBtn" class="btn btn-primary" style="margin-top:10px;padding:11px;font-size:13.5px" onclick="copyChipInvite()">단톡방에 정산 · 같이 사기 복사</button>
+        </div>
+        ${productLinkHtml("btn-soft", "margin-top:8px")}
+        <button type="button" class="link-btn" onclick="leaveChipIn()">같이 사기 참여 취소</button>
+        <p class="hint">${isFull ? "목표 인원이 모두 모였어요! 총무가 쇼핑몰에서 구매하고 1/N 정산해요." : "인원이 모이면 총무가 쇼핑몰에서 구매하고 카톡·토스로 1/N 정산해요."}</p>
+      `;
     }
 
     function renderModal() {
@@ -717,19 +897,11 @@
       document.getElementById("mSub").textContent = `${activeItem.brand} · ${formatKrw(activeItem.price)}`;
       const body = document.getElementById("mBody");
 
-      if (activeItem.reserved) {
-        const resNoteHtml = activeItem.reserved_msg
-          ? `<div style="background:var(--soft);padding:10px 12px;border-radius:10px;font-size:13px;color:var(--ink);margin-bottom:10px">남긴 메모: ${escapeHtml(activeItem.reserved_msg)}</div>`
-          : "";
+      if (readLocal(myReservationKey(activeItem.id))) {
         body.innerHTML = `
-          <div class="banner">${escapeHtml(activeItem.reserved_by || "다른 친구")}님이 먼저 몰래 찜해두었어요.</div>
-          ${resNoteHtml}
-          <div style="margin-bottom:10px">
-            <input id="cPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="본인이 찜했다면 취소용 숫자 4자리 입력" />
-            <div id="cErr" class="err"></div>
-            <button id="cSubmit" class="btn btn-soft" onclick="submitCancel()">찜 취소하기</button>
-          </div>
-          ${activeItem.product_url ? `<a class="btn btn-primary" style="display:block;text-align:center;text-decoration:none" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 직접 구매하기 ↗</a>` : ""}
+          <div class="banner">내가 몰래 찜한 선물이에요. ${escapeHtml(currentOwnerName)}님에게는 보이지 않아요.</div>
+          ${cancelFormHtml()}
+          ${productLinkHtml("btn-primary")}
           <p class="hint">실제 결제·배송은 쇼핑몰에서 직접 진행해요.</p>
         `;
         return;
@@ -754,92 +926,123 @@
           <input id="rMsg" class="field" maxlength="60" placeholder="다른 친구에게 남길 짧은 메모 (선택)" />
           <div id="rErr" class="err"></div>
           <button id="rSubmit" class="btn btn-green" onclick="submitReserve()">몰래 찜하기</button>
-          ${activeItem.product_url ? `<a class="btn btn-soft" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 직접 구매하기 ↗</a>` : ""}
-          <p class="hint">여기서 몰래 찜해두고, 실제 구매·배송은 쇼핑몰에서 직접 진행해요.</p>
+          ${productLinkHtml("btn-soft", "margin-top:8px")}
+          <p class="hint">이미 다른 친구가 찜했거나 같이 사기를 준비 중이면 바로 알려드려요. 실제 구매·배송은 쇼핑몰에서 직접 진행해요.</p>
+          ${activeCancelOpen ? cancelFormHtml() : `<button type="button" class="link-btn" onclick="openCancelForm()">다른 기기에서 찜했나요? 찜 취소하기</button>`}
         `;
-      } else {
-        const chips = activeItem.chip_participants || [];
-        const target = activeItem.chip_target || selectedChipTarget;
-        const per = perPersonPrice(activeItem.price, target);
-        const isFull = chips.length >= target;
-        const pct = Math.min(100, Math.round((chips.length / Math.max(1, target)) * 100));
-        const rem = Math.max(0, target - chips.length);
-        const paidCount = chips.filter(c => Boolean(c.is_paid)).length;
-        const payLink = chips.map(c => c.payment_link).find(Boolean) || null;
-        const listHtml = chips.map((c, idx) => `
-          <div class="chip-row">
-            <div>
-              <strong>${escapeHtml(c.participant_name)}</strong>
-              ${idx === 0 ? `<span style="font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:2px 6px;border-radius:999px;margin-left:4px">총무</span>` : ""}
-              ${c.message ? ` <span style="color:var(--sub)">${escapeHtml(c.message)}</span>` : ""}
-            </div>
-            <div style="display:flex;align-items:center;gap:6px">
-              <strong>${Number(activeItem.price || 0) > 0 ? formatKrw(c.amount) : "참여"}</strong>
-              <button type="button" onclick="toggleChipPaid('${escapeHtml(c.id)}')" style="border:none;border-radius:999px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;background:${c.is_paid ? "rgba(13,148,104,0.14)" : "var(--soft)"};color:${c.is_paid ? "var(--green)" : "var(--sub)"}">${c.is_paid ? "송금됨 ✓" : "대기"}</button>
-            </div>
-          </div>
-        `).join("");
-        const payLinkBtn = payLink
-          ? `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px;padding:11px;font-size:13.5px;background:var(--accent);color:#fff" href="${escapeHtml(payLink)}" target="_blank" rel="noopener">토스 · 카카오페이 바로 송금 ↗</a>`
-          : "";
-        const countPicker = !activeItem.chip_target ? `
-          <div class="count-row">
-            ${[2,3,4,5].map(n => `<button class="count-btn ${selectedChipTarget === n ? "active" : ""}" onclick="setChipTarget(${n})">${n}명</button>`).join("")}
-          </div>
-        ` : "";
+        return;
+      }
 
+      const mine = readLocal(myChipInKey(activeItem.id));
+      if (mine) {
         body.innerHTML = `
           ${memoHtml}
           ${tabsHtml}
-          <div class="chip-box">
-            <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700">
-              <span>${per > 0 ? `1인당 ${formatKrw(per)}` : `목표 ${target}명`}</span>
-              <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${chips.length}/${target}명 참여${chips.length > 0 ? ` · 송금 ${paidCount}/${chips.length}` : ""}</span>
-            </div>
-            <div class="fund-bar"><div class="fund-fill ${isFull ? "done" : ""}" style="width:${pct}%"></div></div>
-            <div class="fund-meta">
-              <span style="color:${isFull ? "var(--green)" : "var(--sub)"}">${isFull ? "목표 인원 달성!" : (chips.length === 0 ? "첫 번째로 같이 사기를 열어보세요" : `${rem}명만 더 모이면 완료!`)}</span>
-              <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${pct}%</span>
-            </div>
-            ${listHtml}
-            ${payLinkBtn}
-            ${chips.length > 0 ? `<button id="copyChipBtn" class="btn btn-primary" style="margin-top:10px;padding:11px;font-size:13.5px" onclick="copyChipInvite()">단톡방에 정산 · 같이 사기 복사</button>` : ""}
-          </div>
-          ${countPicker}
-          ${!isFull ? `
-            <input id="chName" class="field" maxlength="16" placeholder="참여할 내 이름 (필수)" />
-            <input id="chMsg" class="field" maxlength="60" placeholder="친구들에게 한마디 (선택)" />
-            <div id="chErr" class="err"></div>
-            <button id="chSubmit" class="btn btn-green" onclick="submitChipIn()">같이 사기 참여 (${chips.length + 1}/${target}명)</button>
-          ` : `<div class="banner">목표 인원이 모두 모였어요! 대표 1명이 구매 후 1/N 정산해요.</div>`}
-          ${activeItem.product_url ? `<a class="btn btn-soft" style="display:block;text-align:center;text-decoration:none;margin-top:8px" href="${escapeHtml(activeItem.product_url)}" target="_blank" rel="noopener">쇼핑몰에서 직접 구매하기 ↗</a>` : ""}
-          <p class="hint">인원이 모이면 대표 1명이 쇼핑몰에서 구매하고 카톡·토스로 1/N 정산해요.</p>
+          ${activeChipGroup ? chipGroupHtml(activeChipGroup) : `<div class="chip-box" style="font-size:13px;color:var(--sub)">같이 사기 현황을 불러오는 중...</div>`}
         `;
+        return;
+      }
+
+      const per = perPersonPrice(activeItem.price, selectedChipTarget);
+      body.innerHTML = `
+        ${memoHtml}
+        ${tabsHtml}
+        <div class="chip-box">
+          <div style="font-size:14px;font-weight:700">${per > 0 ? `${selectedChipTarget}명이 같이 사면 1인당 ${formatKrw(per)}` : `목표 ${selectedChipTarget}명`}</div>
+          <p class="hint" style="margin-top:6px">이미 진행 중인 같이 사기가 있으면 그 인원에 맞춰 합류해요. 명단과 송금 현황은 참여한 친구끼리만 볼 수 있어요.</p>
+        </div>
+        <div class="count-row">
+          ${[2,3,4,5].map(n => `<button class="count-btn ${selectedChipTarget === n ? "active" : ""}" onclick="setChipTarget(${n})">${n}명</button>`).join("")}
+        </div>
+        <input id="chName" class="field" maxlength="16" placeholder="참여할 내 이름 (필수)" />
+        <input id="chMsg" class="field" maxlength="40" placeholder="친구들에게 한마디 (선택)" />
+        <div id="chErr" class="err"></div>
+        <button id="chSubmit" class="btn btn-green" onclick="submitChipIn()">같이 사기 참여</button>
+        ${productLinkHtml("btn-soft", "margin-top:8px")}
+        <p class="hint">인원이 모이면 총무가 쇼핑몰에서 구매하고 카톡·토스로 1/N 정산해요.</p>
+      `;
+    }
+
+    async function toggleChipPaid(participantId) {
+      if (!activeItem || !activeChipGroup || isSubmitting) return;
+      const mine = readLocal(myChipInKey(activeItem.id));
+      const member = (activeChipGroup.participants || []).find(m => m.id === participantId);
+      if (!mine || !member) return;
+      const nextPaid = !member.is_paid;
+      isSubmitting = true;
+      try {
+        const status = await callRpc("set_chip_in_paid", {
+          p_participant_id: participantId,
+          p_is_paid: nextPaid,
+          p_participant_token: mine.token
+        });
+        if (status === "updated") {
+          member.is_paid = nextPaid;
+          renderModal();
+          showWebToast(nextPaid ? "송금 완료 체크됨" : "송금 대기로 변경됨");
+        } else {
+          showWebToast(giftMessage(status));
+        }
+      } catch (e) {
+        showWebToast(e.message || giftMessage(""));
+      } finally {
+        isSubmitting = false;
       }
     }
 
-    async function toggleChipPaid(chipId) {
-      if (!activeItem) return;
-      const chip = (activeItem.chip_participants || []).find(c => c.id === chipId);
-      if (!chip) return;
-      const nextPaid = !Boolean(chip.is_paid);
-      chip.is_paid = nextPaid;
-      renderModal();
-      if (!activeItem.isDemo && /^[0-9a-f-]{36}$/i.test(chipId)) {
-        try {
-          await fetch(`${SUPABASE_URL}/rest/v1/chip_in_participants?id=eq.${encodeURIComponent(chipId)}`, {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: SUPABASE_KEY,
-              Authorization: `Bearer ${SUPABASE_KEY}`,
-              Prefer: "return=minimal"
-            },
-            body: JSON.stringify({ is_paid: nextPaid })
-          });
-        } catch (_) {}
+    async function savePaymentLink() {
+      if (!activeItem || !activeChipGroup || isSubmitting) return;
+      const mine = readLocal(myChipInKey(activeItem.id));
+      const raw = (document.getElementById("payLinkInput")?.value || "").trim();
+      const errEl = document.getElementById("payLinkErr");
+      const link = raw ? (safePaymentLink(raw.startsWith("https://") ? raw : "https://" + raw)) : "";
+      if (raw && !link) { errEl.textContent = giftMessage("invalid_link"); return; }
+      if (!mine) return;
+      isSubmitting = true;
+      try {
+        const status = await callRpc("set_chip_in_payment_link", {
+          p_wish_item_id: activeItem.id,
+          p_payment_link: link || null,
+          p_participant_token: mine.token
+        });
+        if (status === "updated") {
+          activeChipGroup.payment_link = link || null;
+          renderModal();
+          showWebToast(link ? "송금 링크 등록됨" : "송금 링크 삭제됨");
+        } else {
+          errEl.textContent = giftMessage(status);
+        }
+      } catch (e) {
+        errEl.textContent = e.message || giftMessage("");
+      } finally {
+        isSubmitting = false;
       }
-      showWebToast(nextPaid ? "송금 완료 체크됨" : "송금 대기로 변경됨");
+    }
+
+    async function leaveChipIn() {
+      if (!activeItem || isSubmitting) return;
+      const mine = readLocal(myChipInKey(activeItem.id));
+      if (!mine || !confirm("같이 사기 참여를 취소할까요?")) return;
+      isSubmitting = true;
+      try {
+        const status = await callRpc("leave_chip_in", {
+          p_participant_id: mine.participantId,
+          p_participant_token: mine.token
+        });
+        if (status === "left" || status === "not_found") {
+          writeLocal(myChipInKey(activeItem.id), null);
+          activeChipGroup = null;
+          renderGrid();
+          renderModal();
+          showWebToast("같이 사기 참여를 취소했어요.");
+        } else {
+          showWebToast(giftMessage(status));
+        }
+      } catch (e) {
+        showWebToast(e.message || giftMessage(""));
+      } finally {
+        isSubmitting = false;
+      }
     }
 
     async function submitChipIn() {
@@ -847,60 +1050,37 @@
       const name = (document.getElementById("chName")?.value || "").trim();
       const msg = (document.getElementById("chMsg")?.value || "").trim();
       const errEl = document.getElementById("chErr");
-      if (!name || name.length > 16) { errEl.textContent = "이름은 1~16자로 입력해 주세요."; return; }
+      if (!name || name.length > 16) { errEl.textContent = giftMessage("invalid_name"); return; }
+      if (containsAccountNumber(name) || containsAccountNumber(msg)) { errEl.textContent = giftMessage("account_number"); return; }
+      if (activeItem.isDemo) { showWebToast("예시 위시라 실제로 저장되지 않아요."); return; }
 
-      const target = activeItem.chip_target || selectedChipTarget;
-      const per = Math.max(100, perPersonPrice(activeItem.price, target));
       isSubmitting = true;
       errEl.textContent = "";
       document.getElementById("chSubmit").disabled = true;
       document.getElementById("chSubmit").textContent = "참여 저장 중...";
 
       try {
-        const chipId = (window.crypto && crypto.randomUUID)
-          ? crypto.randomUUID()
-          : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, ch => {
-              const r = (Math.random() * 16) | 0;
-              return (ch === "x" ? r : (r & 0x3) | 0x8).toString(16);
-            });
-        const existingPayLink = (activeItem.chip_participants || []).map(c => c.payment_link).find(Boolean) || null;
-        if (!activeItem.isDemo) {
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/chip_in_participants`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: SUPABASE_KEY,
-              Authorization: `Bearer ${SUPABASE_KEY}`,
-              Prefer: "return=minimal"
-            },
-            body: JSON.stringify({
-              id: chipId,
-              wish_item_id: activeItem.id,
-              target_participants: target,
-              participant_name: name,
-              amount: per,
-              message: msg || null,
-              payment_link: existingPayLink,
-            })
-          });
-          if (!res.ok) throw new Error("서버 저장에 실패했어요. 잠시 후 다시 시도해 주세요.");
-        }
-        activeItem.chip_target = target;
-        activeItem.chip_participants = activeItem.chip_participants || [];
-        activeItem.chip_participants.push({
-          id: chipId,
-          target_participants: target,
-          participant_name: name,
-          amount: per,
-          message: msg || null,
-          is_paid: false,
-          payment_link: existingPayLink,
+        const data = await callRpc("join_chip_in", {
+          p_wish_item_id: activeItem.id,
+          p_participant_name: name,
+          p_target_participants: selectedChipTarget,
+          p_message: msg || null
         });
+        if (data.status !== "joined") {
+          errEl.textContent = giftMessage(data.status);
+          document.getElementById("chSubmit").disabled = false;
+          document.getElementById("chSubmit").textContent = "같이 사기 참여";
+          return;
+        }
+        writeLocal(myChipInKey(activeItem.id), { participantId: data.participant_id, token: data.participant_token });
+        activeChipGroup = data.group;
         renderGrid();
         renderModal();
+        showWebToast("같이 사기에 참여했어요.");
       } catch (e) {
         errEl.textContent = e.message || "참여 중 오류가 발생했어요.";
         document.getElementById("chSubmit").disabled = false;
+        document.getElementById("chSubmit").textContent = "같이 사기 참여";
       } finally {
         isSubmitting = false;
       }
@@ -916,8 +1096,10 @@
       const pin = document.getElementById("rPin").value.trim();
       const msg = (document.getElementById("rMsg")?.value || "").trim();
       const errEl = document.getElementById("rErr");
-      if (!name || name.length > 16) { errEl.textContent = "이름은 1~16자로 입력해 주세요."; return; }
-      if (!/^\d{4}$/.test(pin)) { errEl.textContent = "비밀번호는 숫자 4자리로 입력해 주세요."; return; }
+      if (!name || name.length > 16) { errEl.textContent = giftMessage("invalid_name"); return; }
+      if (!/^\d{4}$/.test(pin)) { errEl.textContent = giftMessage("invalid_pin"); return; }
+      if (containsAccountNumber(name) || containsAccountNumber(msg)) { errEl.textContent = giftMessage("account_number"); return; }
+      if (activeItem.isDemo) { showWebToast("예시 위시라 실제로 저장되지 않아요."); return; }
 
       isSubmitting = true;
       errEl.textContent = "";
@@ -925,38 +1107,22 @@
       document.getElementById("rSubmit").textContent = "비밀 찜 저장 중...";
 
       try {
-        if (!activeItem.isDemo) {
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/secret_reservations`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: SUPABASE_KEY,
-              Authorization: `Bearer ${SUPABASE_KEY}`,
-              Prefer: "return=minimal"
-            },
-            body: JSON.stringify({
-              wish_item_id: activeItem.id,
-              reserver_name: name,
-              pin_hash: hashPin(pin),
-              secret_message: msg || null,
-            })
-          });
-          if (res.status === 409) {
-            errEl.textContent = "방금 다른 친구가 먼저 찜했어요.";
-            isSubmitting = false;
-            document.getElementById("rSubmit").disabled = false;
-            document.getElementById("rSubmit").textContent = "몰래 찜하기";
-            return;
-          }
-          if (!res.ok) {
-            throw new Error("서버 저장에 실패했어요. 잠시 후 다시 시도해 주세요.");
-          }
+        const status = await callRpc("reserve_wish_item", {
+          p_wish_item_id: activeItem.id,
+          p_reserver_name: name,
+          p_pin: pin,
+          p_secret_message: msg || null
+        });
+        if (status !== "reserved") {
+          errEl.textContent = giftMessage(status);
+          document.getElementById("rSubmit").disabled = false;
+          document.getElementById("rSubmit").textContent = "몰래 찜하기";
+          return;
         }
-        activeItem.reserved = true;
-        activeItem.reserved_by = name;
-        activeItem.reserved_msg = msg || null;
+        writeLocal(myReservationKey(activeItem.id), { name: name });
         renderGrid();
         closeModal();
+        showWebToast(`몰래 찜했어요. ${currentOwnerName}님에게는 보이지 않아요.`);
       } catch (e) {
         errEl.textContent = e.message || "처리 중 오류가 발생했어요.";
         document.getElementById("rSubmit").disabled = false;
@@ -970,7 +1136,8 @@
       if (isSubmitting || !activeItem) return;
       const pin = (document.getElementById("cPin")?.value || "").trim();
       const errEl = document.getElementById("cErr");
-      if (!/^\d{4}$/.test(pin)) { errEl.textContent = "취소용 비밀번호는 숫자 4자리로 입력해 주세요."; return; }
+      if (!/^\d{4}$/.test(pin)) { errEl.textContent = giftMessage("invalid_pin"); return; }
+      if (activeItem.isDemo) { showWebToast("예시 위시라 실제로 저장되지 않아요."); return; }
 
       isSubmitting = true;
       errEl.textContent = "";
@@ -978,29 +1145,20 @@
       document.getElementById("cSubmit").textContent = "취소 확인 중...";
 
       try {
-        if (!activeItem.isDemo) {
-          const res = await fetch(`${SUPABASE_URL}/functions/v1/cancel-reservation`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: SUPABASE_KEY,
-              Authorization: `Bearer ${SUPABASE_KEY}`,
-            },
-            body: JSON.stringify({
-              wish_item_id: activeItem.id,
-              pin_hash: hashPin(pin),
-            })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            throw new Error(data.error || "비밀번호가 일치하지 않거나 취소에 실패했어요.");
-          }
+        const status = await callRpc("cancel_wish_reservation", {
+          p_wish_item_id: activeItem.id,
+          p_pin: pin
+        });
+        if (status === "cancelled" || status === "not_reserved") {
+          writeLocal(myReservationKey(activeItem.id), null);
+          renderGrid();
+          closeModal();
+          showWebToast(status === "cancelled" ? "찜을 취소했어요." : giftMessage(status));
+          return;
         }
-        activeItem.reserved = false;
-        activeItem.reserved_by = null;
-        activeItem.reserved_msg = null;
-        renderGrid();
-        closeModal();
+        errEl.textContent = giftMessage(status);
+        document.getElementById("cSubmit").disabled = false;
+        document.getElementById("cSubmit").textContent = "찜 취소하기";
       } catch (e) {
         errEl.textContent = e.message || "취소 중 오류가 발생했어요.";
         document.getElementById("cSubmit").disabled = false;
