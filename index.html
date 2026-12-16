@@ -24,6 +24,9 @@
       --danger: #dc2626;
       --green: #0d9468;
       --line: rgba(0, 0, 0, 0.065);
+      /* 흰 글씨를 올리는 버튼 배경. 다크 모드에서도 대비 4.5:1 이상 */
+      --accent-strong: #2455ff;
+      --green-strong: #0b7d58;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -38,6 +41,8 @@
         --danger: #f87171;
         --green: #34d399;
         --line: rgba(255, 255, 255, 0.11);
+        --accent-strong: #3563f5;
+        --green-strong: #0b7d58;
       }
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -103,7 +108,7 @@
       font-size: 14px; font-weight: 700; color: var(--ink);
     }
     .qa-ask-btn {
-      border: none; border-radius: 999px; background: var(--accent); color: #fff;
+      border: none; border-radius: 999px; background: var(--accent-strong); color: #fff;
       font-size: 12px; font-weight: 700; padding: 7px 12px; cursor: pointer;
     }
     .qa-sub {
@@ -223,7 +228,7 @@
       font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 4px;
     }
     .btn-primary { background: var(--ink); color: var(--surface); }
-    .btn-green { background: var(--green); color: #fff; }
+    .btn-green { background: var(--green-strong); color: #fff; }
     .btn-soft { background: var(--soft); color: var(--ink); }
     .err { color: var(--danger); font-size: 12.5px; font-weight: 600; margin-bottom: 8px; }
     .footer {
@@ -861,7 +866,7 @@
         `;
       }).join("");
       const payLinkBtn = payLink
-        ? `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px;padding:11px;font-size:13.5px;background:var(--accent);color:#fff" href="${escapeHtml(payLink)}" target="_blank" rel="noopener">토스 · 카카오페이 바로 송금 ↗</a>`
+        ? `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px;padding:11px;font-size:13.5px;background:var(--accent-strong);color:#fff" href="${escapeHtml(payLink)}" target="_blank" rel="noopener">토스 · 카카오페이 바로 송금 ↗</a>`
         : "";
       const linkEditor = iAmOrganizer ? `
         <div style="margin-top:10px">
