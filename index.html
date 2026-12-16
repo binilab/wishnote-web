@@ -357,42 +357,44 @@
       return `생일 <strong>${m}월 ${d}일</strong> (${dLabel})`;
     }
 
+    const DEMO_SLUGS = ["minji-wish", "minji-birthday"];
+
     async function loadShelf() {
       const params = new URLSearchParams(location.search);
-      const rawSlug = params.get("s");
-      const rawHandle = params.get("u");
-      const rawCode = params.get("code");
-      let slug = rawSlug || "minji-wish";
+      const rawSlug = (params.get("s") || "").trim();
+      const rawHandle = (params.get("u") || "").trim();
+      const rawCode = (params.get("code") || "").trim();
 
+      // 공유 링크 없이 들어오면 실제 사용자 데이터를 불러오지 않고 예시만 보여준다.
+      if ((!rawSlug && !rawHandle && !rawCode) || DEMO_SLUGS.includes(rawSlug)) {
+        showDemoShelf();
+        return;
+      }
+
+      let slug = rawSlug;
+      let foundOwner = false;
       try {
-        if (!rawSlug && rawCode) {
-          const cleanCode = rawCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
-          const normalizedCode = cleanCode.startsWith("HNT-") ? cleanCode : ("HNT-" + cleanCode.replace(/^HNT/, "").slice(0, 4));
-          const cRes = await fetch(
-            `${SUPABASE_URL}/rest/v1/profiles?friend_code=ilike.${encodeURIComponent(normalizedCode)}&select=id&limit=1`,
-            { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
-          );
-          const cRows = await cRes.json();
-          if (Array.isArray(cRows) && cRows[0]?.id) {
-            const sRes = await fetch(
-              `${SUPABASE_URL}/rest/v1/shelves?owner_id=eq.${encodeURIComponent(cRows[0].id)}&is_public=eq.true&select=slug&limit=1`,
+        if (!slug) {
+          let ownerId = null;
+          if (rawCode) {
+            const cleanCode = rawCode.toUpperCase().replace(/[^A-Z0-9-]/g, "");
+            const normalizedCode = cleanCode.startsWith("HNT-") ? cleanCode : ("HNT-" + cleanCode.replace(/^HNT/, "").slice(0, 4));
+            ownerId = await callRpc("find_profile_by_friend_code", { p_code: normalizedCode });
+          } else {
+            // ilike에서 _ 가 아무 글자와 맞지 않게 이스케이프한다.
+            const cleanHandle = rawHandle.replace(/^@/, "").toLowerCase().replace(/[\\%_]/g, m => "\\" + m);
+            const pRes = await fetch(
+              `${SUPABASE_URL}/rest/v1/profiles?handle=ilike.${encodeURIComponent("@" + cleanHandle)}&select=id&limit=1`,
               { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
             );
-            const sRows = await sRes.json();
-            if (Array.isArray(sRows) && sRows[0]?.slug) {
-              slug = sRows[0].slug;
-            }
+            const pRows = await pRes.json();
+            ownerId = Array.isArray(pRows) && pRows[0] ? pRows[0].id : null;
           }
-        } else if (!rawSlug && rawHandle) {
-          const cleanHandle = rawHandle.replace(/^@/, "").trim().toLowerCase();
-          const pRes = await fetch(
-            `${SUPABASE_URL}/rest/v1/profiles?handle=ilike.${encodeURIComponent("@" + cleanHandle)}&select=id&limit=1`,
-            { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
-          );
-          const pRows = await pRes.json();
-          if (Array.isArray(pRows) && pRows[0]?.id) {
+          if (ownerId) {
+            foundOwner = true;
+            // 링크(slug) 없이 아이디 · 초대 코드로 들어온 방문자에게는 전체 공개 폴더만 보인다.
             const sRes = await fetch(
-              `${SUPABASE_URL}/rest/v1/shelves?owner_id=eq.${encodeURIComponent(pRows[0].id)}&is_public=eq.true&select=slug&limit=1`,
+              `${SUPABASE_URL}/rest/v1/shelves?owner_id=eq.${encodeURIComponent(ownerId)}&select=slug&order=created_at.asc&limit=1`,
               { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
             );
             const sRows = await sRes.json();
@@ -405,108 +407,88 @@
 
       currentSlug = slug;
       document.getElementById("deepLinkBtn").href = rawCode
-        ? ("hint://invite?code=" + encodeURIComponent(rawCode.trim().toUpperCase()))
-        : ("hint://s/" + encodeURIComponent(slug));
+        ? ("hint://invite?code=" + encodeURIComponent(rawCode.toUpperCase()))
+        : (slug ? "hint://s/" + encodeURIComponent(slug) : "hint://");
 
-      try {
-        const res = await fetch(
-          `${SUPABASE_URL}/rest/v1/shelves?slug=eq.${encodeURIComponent(slug)}&select=id,owner_id,title,owner_name,wish_items(id,title,brand,price,image_url,product_url,objet_type,option_memo)`,
-          { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
-        );
-        const rows = await res.json();
-        if (Array.isArray(rows) && rows.length > 0) {
-          const shelf = rows[0];
-          currentOwnerName = shelf.owner_name || "친구";
-          currentOwnerId = shelf.owner_id || null;
-          currentShelfId = shelf.id || null;
-          document.getElementById("shelfTitle").textContent = shelf.title || `${shelf.owner_name}의 위시`;
-          document.title = `${shelf.title} — HINT`;
+      if (slug) {
+        try {
+          // 친구 공개 폴더는 테이블로 읽을 수 없어서 공유 링크 전용 RPC로 폴더 · 위시 · 주인 카드 · 답변을 함께 받는다.
+          const data = await callRpc("get_shared_shelf", { p_slug: slug });
+          if (data && data.shelf) {
+            const shelf = data.shelf;
+            currentOwnerName = shelf.owner_name || "친구";
+            currentOwnerId = shelf.owner_id || null;
+            currentShelfId = shelf.id || null;
+            document.getElementById("shelfTitle").textContent = shelf.title || `${currentOwnerName}의 위시`;
+            document.title = `${shelf.title || currentOwnerName + "의 위시"} — HINT`;
 
-          // 주인의 생일·사이즈·취향 카드 로드
-          if (shelf.owner_id) {
-            loadHintQuestions(shelf.owner_id);
-            fetch(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${encodeURIComponent(shelf.owner_id)}&select=birthday,top_size,bottom_size,shoe_size,ring_size,taste_note`, {
-              headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
-            })
-              .then(r => r.json())
-              .then(pRows => {
-                const p = Array.isArray(pRows) ? pRows[0] : null;
-                if (!p) return;
-                const chips = [];
-                const bdayStr = formatBirthdayDday(p.birthday);
-                if (bdayStr) chips.push(bdayStr);
-                if (p.top_size) chips.push(`상의 <strong>${escapeHtml(p.top_size)}</strong>`);
-                if (p.bottom_size) chips.push(`하의 <strong>${escapeHtml(p.bottom_size)}</strong>`);
-                if (p.shoe_size) chips.push(`신발 <strong>${escapeHtml(p.shoe_size)}</strong>`);
-                if (p.ring_size) chips.push(`반지 <strong>${escapeHtml(p.ring_size)}</strong>`);
-                if (chips.length > 0 || p.taste_note) {
-                  const card = document.getElementById("sizeCard");
-                  const rawTaste = String(p.taste_note || "").trim();
-                  const tags = rawTaste
-                    ? (rawTaste.includes("#") ? rawTaste.split("#") : rawTaste.split(/[,/\n]/))
-                        .map(s => s.replace(/^[,\s#]+|[,\s#]+$/g, ""))
-                        .filter(Boolean)
-                        .slice(0, 6)
-                    : [];
-                  const tagsHtml = tags.length
-                    ? `<div class="taste-chips">${tags.map(t => `<span class="taste-chip">#${escapeHtml(t)}</span>`).join("")}</div>`
-                    : "";
-                  card.innerHTML = [
-                    chips.length ? chips.join(" · ") : "",
-                    tagsHtml
-                  ].filter(Boolean).join("");
-                  card.style.display = "block";
-                }
-              })
-              .catch(() => {});
+            renderSizeCard(data.owner);
+            currentHintQAs = Array.isArray(data.answered_questions) ? data.answered_questions : [];
+            renderQaSection(Boolean(currentOwnerId));
+
+            currentItems = (shelf.wish_items || []).map(w => ({
+              ...w,
+              image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "",
+              isDemo: false,
+            }));
+            renderGrid();
+            return;
           }
-
-          currentItems = (shelf.wish_items || []).map(w => ({
-            ...w,
-            image_url: w.image_url || OBJET_FALLBACK[w.objet_type] || "",
-            isDemo: false,
-          }));
-          renderGrid();
-          return;
-        }
-      } catch (_) {}
-
-      // 슬러그가 데모 기본값일 때만 샘플 표시, 실제 공유된 미등록 슬러그는 안내 문구 표시
-      if ((!rawSlug && !rawHandle && !rawCode) || rawSlug === "minji-wish" || rawSlug === "minji-birthday") {
-        document.getElementById("shelfTitle").textContent = "민지의 위시 (예시)";
-        currentOwnerName = "민지";
-        currentOwnerId = null;
-        currentShelfId = null;
-        currentItems = [...fallbackItems];
-        currentHintQAs = [
-          {
-            id: "demo-qa-1",
-            wish_item_title: "에어팟 맥스 스타라이트",
-            question: "헤드폰 컬러 스타라이트랑 실버 중에 뭐가 더 좋아?",
-            answer: "무조건 스타라이트! 웜톤이라 훨씬 잘 어울릴 듯"
-          }
-        ];
-        renderQaSection(true);
-      } else {
-        document.getElementById("shelfTitle").textContent = "위시리스트를 찾지 못했어요";
-        currentItems = [];
+        } catch (_) {}
       }
+
+      document.getElementById("shelfTitle").textContent = foundOwner ? "친구에게만 공개된 위시예요" : "위시리스트를 찾지 못했어요";
+      currentItems = [];
       renderGrid();
     }
 
-    async function loadHintQuestions(ownerId) {
-      if (!ownerId) return;
-      try {
-        const res = await fetch(
-          `${SUPABASE_URL}/rest/v1/wish_questions?owner_id=eq.${encodeURIComponent(ownerId)}&answer=not.is.null&is_hidden=eq.false&select=id,wish_item_id,wish_item_title,question,answer,answered_at&order=answered_at.desc&limit=10`,
-          { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
-        );
-        const rows = await res.json();
-        currentHintQAs = Array.isArray(rows) ? rows : [];
-      } catch (_) {
-        currentHintQAs = [];
-      }
+    function showDemoShelf() {
+      document.getElementById("shelfTitle").textContent = "민지의 위시 (예시)";
+      document.getElementById("deepLinkBtn").href = "hint://";
+      currentOwnerName = "민지";
+      currentOwnerId = null;
+      currentShelfId = null;
+      currentItems = [...fallbackItems];
+      currentHintQAs = [
+        {
+          id: "demo-qa-1",
+          wish_item_title: "에어팟 맥스 스타라이트",
+          question: "헤드폰 컬러 스타라이트랑 실버 중에 뭐가 더 좋아?",
+          answer: "무조건 스타라이트! 웜톤이라 훨씬 잘 어울릴 듯"
+        }
+      ];
       renderQaSection(true);
+      renderGrid();
+    }
+
+    // 주인의 생일 · 사이즈 · 취향 카드
+    function renderSizeCard(p) {
+      if (!p) return;
+      const chips = [];
+      const bdayStr = formatBirthdayDday(p.birthday);
+      if (bdayStr) chips.push(bdayStr);
+      if (p.top_size) chips.push(`상의 <strong>${escapeHtml(p.top_size)}</strong>`);
+      if (p.bottom_size) chips.push(`하의 <strong>${escapeHtml(p.bottom_size)}</strong>`);
+      if (p.shoe_size) chips.push(`신발 <strong>${escapeHtml(p.shoe_size)}</strong>`);
+      if (p.ring_size) chips.push(`반지 <strong>${escapeHtml(p.ring_size)}</strong>`);
+      if (chips.length === 0 && !p.taste_note) return;
+
+      const rawTaste = String(p.taste_note || "").trim();
+      const tags = rawTaste
+        ? (rawTaste.includes("#") ? rawTaste.split("#") : rawTaste.split(/[,/\n]/))
+            .map(t => t.replace(/^[,\s#]+|[,\s#]+$/g, ""))
+            .filter(Boolean)
+            .slice(0, 6)
+        : [];
+      const tagsHtml = tags.length
+        ? `<div class="taste-chips">${tags.map(t => `<span class="taste-chip">#${escapeHtml(t)}</span>`).join("")}</div>`
+        : "";
+      const card = document.getElementById("sizeCard");
+      card.innerHTML = [
+        chips.length ? chips.join(" · ") : "",
+        tagsHtml
+      ].filter(Boolean).join("");
+      card.style.display = "block";
     }
 
     function renderQaSection(show) {
