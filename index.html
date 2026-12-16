@@ -64,7 +64,7 @@
     }
     .meta { font-size: 13px; color: var(--sub); }
     .size-card {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px;
+      background: var(--surface); border-radius: 16px; padding: 13px 15px;
       font-size: 12.5px; color: var(--sub); margin-bottom: 14px; display: none;
       line-height: 1.5;
     }
@@ -90,17 +90,17 @@
     .banner {
       background: var(--accent-soft); color: var(--accent);
       font-size: 12.5px; font-weight: 600; padding: 11px 14px;
-      border-radius: 12px; margin-bottom: 14px;
+      border-radius: 14px; margin-bottom: 14px;
     }
     .qa-section {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
-      padding: 14px; margin-bottom: 18px;
+      background: var(--surface); border-radius: 18px;
+      padding: 15px; margin-bottom: 20px;
     }
     .qa-head {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .qa-head-title {
-      font-size: 13.5px; font-weight: 700; color: var(--ink);
+      font-size: 14px; font-weight: 700; color: var(--ink);
     }
     .qa-ask-btn {
       border: none; border-radius: 999px; background: var(--accent); color: #fff;
@@ -133,21 +133,23 @@
       box-shadow: 0 8px 24px rgba(0,0,0,0.22);
     }
     .empty {
-      text-align: center; padding: 56px 20px; background: var(--surface); border: 1px solid var(--line);
-      border-radius: 18px; color: var(--sub); font-size: 14px; line-height: 1.6;
+      text-align: center; padding: 60px 20px;
+      color: var(--sub); font-size: 14px; line-height: 1.6;
     }
-    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 12px; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 11px; }
     .card {
-      cursor: pointer; background: var(--surface); border: 1px solid var(--line);
-      border-radius: 16px; padding: 6px 6px 12px;
+      cursor: pointer; background: transparent; border: none; padding: 0;
+      transition: transform 0.14s ease;
     }
-    .card .brand, .card .name, .card .price { padding: 0 5px; }
+    .card:active { transform: scale(0.97); }
+    .card .brand, .card .name, .card .price { padding: 0 2px; }
     .photo-box {
-      position: relative; aspect-ratio: 0.84; border-radius: 12px; overflow: hidden;
-      background: var(--soft); margin-bottom: 8px;
+      position: relative; aspect-ratio: 0.84; border-radius: 14px; overflow: hidden;
+      background: var(--soft); margin-bottom: 9px;
+      box-shadow: inset 0 0 0 1px var(--line);
     }
     .photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .photo-box.reserved img, .photo-box.reserved .photo-placeholder { opacity: 0.5; }
+    .photo-box.reserved img, .photo-box.reserved .photo-placeholder { opacity: 0.48; }
     .photo-placeholder {
       width: 100%; height: 100%; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 7px;
@@ -158,11 +160,12 @@
       font-size: 10px; font-weight: 800; letter-spacing: 0.16em; opacity: 0.42;
     }
     .badge {
-      position: absolute; top: 8px; left: 8px; font-size: 10.5px; font-weight: 700;
-      padding: 4px 8px; border-radius: 999px; background: var(--accent); color: #fff;
+      position: absolute; top: 9px; left: 9px; font-size: 10.5px; font-weight: 700;
+      padding: 4px 8px; border-radius: 7px; background: rgba(18, 18, 22, 0.72); color: #fff;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
-    .badge.green { background: var(--green); color: #fff; }
-    .badge.dark { background: var(--accent); color: #fff; }
+    .badge.green { background: rgba(255, 255, 255, 0.90); color: #141418; }
+    .badge.dark { background: rgba(36, 85, 255, 0.92); color: #fff; }
     .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
     .mode-tab {
       padding: 10px; border-radius: 10px; border: none; font-size: 13.5px; font-weight: 600;
@@ -262,7 +265,7 @@
   <div class="modal-bg" id="qaModalBg" onclick="if (event.target === this) closeQaModal()">
     <div class="sheet">
       <h2 id="qaModalTitle">익명으로 몰래 물어보기</h2>
-      <p id="qaModalSub">누가 보냈는지 주인에게 절대 공개되지 않아요.</p>
+      <p id="qaModalSub">누가 보냈는지 상대에게 절대 공개되지 않아요.</p>
       <select id="qaItemSelect" class="field"></select>
       <div class="qa-chips">
         <button type="button" class="qa-chip" onclick="pickQaPrompt('컬러나 옵션 추천해줘!')">컬러·옵션 추천</button>
