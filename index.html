@@ -259,7 +259,7 @@
         <div class="qa-head-title">익명 힌트 Q&amp;A</div>
         <button class="qa-ask-btn" onclick="openQaModal()">몰래 물어보기</button>
       </div>
-      <div class="qa-sub" id="qaSub">옵션·취향이 헷갈린다면 익명으로 질문해 보세요. 누가 물었는지 절대 공개되지 않아요.</div>
+      <div class="qa-sub" id="qaSub">옵션이나 취향이 헷갈리면 익명으로 물어보세요. 누가 물었는지는 알려지지 않아요.</div>
       <div class="qa-list" id="qaList"></div>
     </div>
 
@@ -284,7 +284,7 @@
   <div class="modal-bg" id="qaModalBg" onclick="if (event.target === this) closeQaModal()">
     <div class="sheet">
       <h2 id="qaModalTitle">익명으로 몰래 물어보기</h2>
-      <p id="qaModalSub">누가 보냈는지 상대에게 절대 공개되지 않아요.</p>
+      <p id="qaModalSub">누가 보냈는지는 상대에게 알려지지 않아요.</p>
       <select id="qaItemSelect" class="field"></select>
       <div class="qa-chips">
         <button type="button" class="qa-chip" onclick="pickQaPrompt('컬러나 옵션 추천해줘!')">컬러·옵션 추천</button>
@@ -491,7 +491,7 @@
       const sub = document.getElementById("qaSub");
       const list = document.getElementById("qaList");
       if (!currentHintQAs.length) {
-        sub.textContent = `${currentOwnerName}님에게 옵션이나 취향을 익명으로 몰래 물어보세요. 누가 물었는지 절대 공개되지 않아요.`;
+        sub.textContent = `${currentOwnerName}님에게 옵션이나 취향을 익명으로 물어보세요. 누가 물었는지는 알려지지 않아요.`;
         list.innerHTML = "";
         return;
       }
@@ -507,7 +507,7 @@
 
     function openQaModal() {
       document.getElementById("qaModalTitle").textContent = `${currentOwnerName}님에게 몰래 물어보기`;
-      document.getElementById("qaModalSub").textContent = `누가 보냈는지 ${currentOwnerName}님에게 절대 공개되지 않아요.`;
+      document.getElementById("qaModalSub").textContent = `누가 보냈는지는 ${currentOwnerName}님에게 알려지지 않아요.`;
       const sel = document.getElementById("qaItemSelect");
       const options = [`<option value="">전체 위시 · 선물 취향 질문</option>`].concat(
         currentItems.map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.title)}</option>`)
@@ -587,7 +587,7 @@
             const body = await res.json().catch(() => null);
             throw new Error(QA_REJECT_MESSAGES[body && body.message] || "질문 전송에 실패했어요. 잠시 후 다시 시도해 주세요.");
           }
-          // 주인의 아이폰 잠금화면으로 실시간 APNs 푸시 발송 (비동기, 실패해도 질문 전송 유지)
+          // 주인에게 푸시를 보낸다. 질문은 이미 저장됐으니 여기서 실패해도 넘어간다.
           fetch(`${SUPABASE_URL}/functions/v1/notify-hint-question`, {
             method: "POST",
             headers: {
@@ -599,7 +599,7 @@
           }).catch(() => {});
         }
         closeQaModal();
-        showWebToast("익명으로 힌트 질문을 보냈어요!");
+        showWebToast("익명으로 힌트 질문을 보냈어요");
       } catch (e) {
         errEl.textContent = e.message || "전송 중 오류가 발생했어요.";
         btn.disabled = false;
@@ -652,7 +652,7 @@
       return Math.ceil(p / count / 100) * 100;
     }
 
-    // ---- 찜 · 같이 사기 (supabase/migrations/20261216_lock_down_gift_reservations_and_chip_in.sql RPC) ----
+    // 찜 · 같이 사기 RPC (moashelf-ios의 20261216_lock_down_gift_reservations_and_chip_in.sql)
 
     const GIFT_STATUS_MESSAGES = {
       already_reserved: "이미 다른 친구가 몰래 찜해둔 선물이에요.",
@@ -820,7 +820,7 @@
       const msg = `[비밀] ${currentOwnerName}님 '${activeItem.title}' 같이 사기 (${members.length}/${target}명${per > 0 ? " · 1인당 " + formatKrw(per) : ""})${statusLine}${payLine}\n${currentOwnerName}님 없는 단톡방에 공유해요\n${url}`;
       navigator.clipboard?.writeText(msg).then(() => {
         const btn = document.getElementById("copyChipBtn");
-        if (btn) btn.textContent = "단톡방 정산 · 초대 문구를 복사했어요!";
+        if (btn) btn.textContent = "단톡방에 붙여넣을 문구를 복사했어요";
       }).catch(() => alert(msg));
     }
 
@@ -894,7 +894,7 @@
         </div>
         ${productLinkHtml("btn-soft", "margin-top:8px")}
         <button type="button" class="link-btn" onclick="leaveChipIn()">같이 사기 참여 취소</button>
-        <p class="hint">${isFull ? "목표 인원이 모두 모였어요! 총무가 쇼핑몰에서 구매하고 1/N 정산해요." : "인원이 모이면 총무가 쇼핑몰에서 구매하고 카톡·토스로 1/N 정산해요."}</p>
+        <p class="hint">${isFull ? "목표 인원이 모두 모였어요. 총무가 쇼핑몰에서 구매하고 1/N 정산해요." : "인원이 모이면 총무가 쇼핑몰에서 구매하고 카톡·토스로 1/N 정산해요."}</p>
       `;
     }
 
