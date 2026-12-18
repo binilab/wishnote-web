@@ -291,7 +291,7 @@
         <button type="button" class="qa-chip" onclick="pickQaPrompt('정사이즈로 가도 괜찮아?')">사이즈 팁</button>
         <button type="button" class="qa-chip" onclick="pickQaPrompt('요즘 제일 받고 싶은 1순위 힌트 줘!')">1순위 힌트</button>
       </div>
-      <textarea id="qaInput" class="field" rows="3" maxlength="160" placeholder="예: 실버랑 스타라이트 중에 뭐가 더 좋아?"></textarea>
+      <textarea id="qaInput" class="field" rows="3" maxlength="160" placeholder="예: 그레이랑 블랙 중에 뭐가 더 좋아?"></textarea>
       <div id="qaErr" class="err"></div>
       <button id="qaSubmit" class="btn btn-primary" onclick="submitQa()">익명으로 보내기</button>
       <button class="btn btn-soft" onclick="closeQaModal()">닫기</button>
@@ -305,10 +305,10 @@
     const SUPABASE_KEY = "sb_publishable_CCzmUVXcDZ9mpbH2Sx4vww_CO9ccnXF";
 
     const fallbackItems = [
-      { id: "w-1", brand: "Apple", title: "에어팟 프로 2 (USB-C)", price: 349000, image_url: "./assets/airpodspro.jpg", product_url: "https://www.apple.com/kr", isDemo: true },
-      { id: "w-2", brand: "젤리캣", title: "바솔로뮤 베어 키링", price: 42000, image_url: "./assets/bear.jpg", product_url: "https://www.29cm.co.kr", isDemo: true },
-      { id: "w-3", brand: "Apple", title: "에어팟 맥스 스타라이트", price: 769000, image_url: "./assets/headphone.jpg", product_url: "https://www.apple.com/kr", isDemo: true },
-      { id: "w-4", brand: "탬버린즈", title: "퍼퓸 카모 11ml", price: 42000, image_url: "./assets/perfume.jpg", product_url: "https://www.tamburins.com", isDemo: true },
+      { id: "w-1", brand: "소이 왁스", title: "우드윅 캔들 200g", price: 39000, image_url: "./assets/candle.jpg", product_url: "https://www.29cm.co.kr", isDemo: true },
+      { id: "w-2", brand: "핸드메이드", title: "곰돌이 인형 키링", price: 42000, image_url: "./assets/bear.jpg", product_url: "https://www.29cm.co.kr", isDemo: true },
+      { id: "w-3", brand: "비건 레더", title: "스퀘어 미니 숄더백", price: 248000, image_url: "./assets/minibag.jpg", product_url: "https://www.29cm.co.kr", isDemo: true },
+      { id: "w-4", brand: "오 드 퍼퓸", title: "우디 머스크 향수 50ml", price: 128000, image_url: "./assets/perfume.jpg", product_url: "https://www.29cm.co.kr", isDemo: true },
     ];
 
     let currentItems = [];
@@ -445,9 +445,9 @@
       currentHintQAs = [
         {
           id: "demo-qa-1",
-          wish_item_title: "에어팟 맥스 스타라이트",
-          question: "헤드폰 컬러 스타라이트랑 실버 중에 뭐가 더 좋아?",
-          answer: "무조건 스타라이트! 웜톤이라 훨씬 잘 어울릴 듯"
+          wish_item_title: "스퀘어 미니 숄더백",
+          question: "가방 컬러 그레이랑 블랙 중에 뭐가 더 좋아?",
+          answer: "무조건 그레이! 웜톤이라 훨씬 잘 어울릴 듯"
         }
       ];
       renderQaSection(true);
