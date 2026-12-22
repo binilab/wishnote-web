@@ -433,6 +433,9 @@
       document.getElementById("shelfTitle").textContent = foundOwner ? "친구에게만 공개된 위시예요" : "위시리스트를 찾지 못했어요";
       currentItems = [];
       renderGrid();
+      // 볼 수 있는 위시가 없으니 찜 안내와 '담긴 위시가 없어요' 문구는 숨긴다.
+      document.querySelector(".banner").hidden = true;
+      document.getElementById("shelfMeta").hidden = true;
     }
 
     function showDemoShelf() {
