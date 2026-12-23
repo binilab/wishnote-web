@@ -88,7 +88,7 @@ export async function onRequest(context) {
     let ddayBadge = "";
     const days = daysUntilBirthday(shared.owner?.birthday);
     if (days !== null && days <= 30) {
-      ddayBadge = days === 0 ? " (생일 D-DAY)" : ` (생일 D-${days})`;
+      ddayBadge = days === 0 ? " (오늘 생일)" : ` (생일 D-${days})`;
     }
 
     const items = Array.isArray(shelf.wish_items) ? shelf.wish_items : [];
@@ -96,8 +96,8 @@ export async function onRequest(context) {
     const topItem = sorted[0];
     const ogTitle = `${shelf.title || `${shelf.owner_name}의 위시`}${ddayBadge} — 모른척`;
     const ogDesc = topItem
-      ? `${topItem.title}${items.length > 1 ? ` 외 ${items.length - 1}개` : ""} · 앱 없이 몰래 찜하고 익명으로 힌트 물어보기`
-      : `${shelf.owner_name}님의 위시리스트 · 앱 없이 몰래 찜하고 익명으로 힌트 물어보기`;
+      ? `${topItem.title}${items.length > 1 ? ` 외 ${items.length - 1}개` : ""} · 앱 없이 몰래 찜하고 익명으로 물어보기`
+      : `${shelf.owner_name}님의 위시리스트 · 앱 없이 몰래 찜하고 익명으로 물어보기`;
     const ogImage = (topItem?.image_url && /^https:\/\//i.test(topItem.image_url)) ? topItem.image_url : DEFAULT_IMG;
 
     let html = await assetResponse.text();

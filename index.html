@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://hint.dotzip.app/" />
   <meta property="og:title" content="모른척 — 겹치지 않게 챙기는 위시리스트" />
-  <meta property="og:description" content="친구가 갖고 싶은 선물 보고, 본인 모르게 미리 찜하거나 익명으로 선물 힌트를 물어보세요." />
+  <meta property="og:description" content="친구가 갖고 싶은 선물을 보고 몰래 찜하거나 익명으로 물어보세요." />
   <meta property="og:image" content="https://hint.dotzip.app/assets/moreuncheok-og.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
@@ -177,6 +177,8 @@
       background: var(--soft); color: var(--sub); cursor: pointer;
     }
     .mode-tab.active { background: var(--ink); color: var(--surface); }
+    .field { font-family: inherit; resize: none; }
+    .chip-box .field, .chip-box .btn-soft { background: var(--bg); }
     .chip-box {
       background: var(--soft); border-radius: 12px; padding: 12px; margin-bottom: 12px;
     }
@@ -248,7 +250,7 @@
 
     <div class="header">
       <div class="title" id="shelfTitle">위시리스트</div>
-      <div class="meta" id="shelfMeta">불러오는 중...</div>
+      <div class="meta" id="shelfMeta">불러오는 중…</div>
     </div>
 
     <div class="size-card" id="sizeCard"></div>
@@ -257,10 +259,10 @@
 
     <div class="qa-section" id="qaSection" style="display:none">
       <div class="qa-head">
-        <div class="qa-head-title">익명 힌트 Q&amp;A</div>
-        <button class="qa-ask-btn" onclick="openQaModal()">몰래 물어보기</button>
+        <div class="qa-head-title">익명 질문</div>
+        <button class="qa-ask-btn" onclick="openQaModal()">물어보기</button>
       </div>
-      <div class="qa-sub" id="qaSub">옵션이나 취향이 헷갈리면 익명으로 물어보세요. 누가 물었는지는 알려지지 않아요.</div>
+      <div class="qa-sub" id="qaSub">사이즈나 취향이 헷갈리면 물어보세요. 누가 물었는지는 알 수 없어요.</div>
       <div class="qa-list" id="qaList"></div>
     </div>
 
@@ -284,13 +286,13 @@
 
   <div class="modal-bg" id="qaModalBg" onclick="if (event.target === this) closeQaModal()">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qaModalTitle">
-      <h2 id="qaModalTitle">익명으로 몰래 물어보기</h2>
-      <p id="qaModalSub">누가 보냈는지는 상대에게 알려지지 않아요.</p>
+      <h2 id="qaModalTitle">익명으로 물어보기</h2>
+      <p id="qaModalSub">누가 물었는지는 알 수 없어요.</p>
       <select id="qaItemSelect" class="field" aria-label="질문할 위시"></select>
       <div class="qa-chips">
-        <button type="button" class="qa-chip" onclick="pickQaPrompt('컬러나 옵션 추천해줘!')">컬러·옵션 추천</button>
-        <button type="button" class="qa-chip" onclick="pickQaPrompt('정사이즈로 가도 괜찮아?')">사이즈 팁</button>
-        <button type="button" class="qa-chip" onclick="pickQaPrompt('요즘 제일 받고 싶은 1순위 힌트 줘!')">1순위 힌트</button>
+        <button type="button" class="qa-chip" onclick="pickQaPrompt('컬러는 뭐가 좋아?')">컬러</button>
+        <button type="button" class="qa-chip" onclick="pickQaPrompt('사이즈는 뭐가 맞아?')">사이즈</button>
+        <button type="button" class="qa-chip" onclick="pickQaPrompt('요즘 제일 받고 싶은 건 뭐야?')">제일 받고 싶은 것</button>
       </div>
       <textarea id="qaInput" class="field" rows="3" maxlength="160" placeholder="예: 그레이랑 블랙 중에 뭐가 더 좋아?"></textarea>
       <div id="qaErr" class="err"></div>
@@ -452,6 +454,7 @@
       document.getElementById("shelfTitle").textContent = foundOwner ? "친구에게만 공개된 위시예요" : "위시리스트를 찾지 못했어요";
       currentItems = [];
       renderGrid();
+      document.getElementById("wishGrid").innerHTML = `<div class="empty">${foundOwner ? "친구에게 위시 링크를 받아서 열어 주세요." : "주소가 바뀌었거나 나만 보기로 바꿨을 수 있어요.<br/>친구에게 링크를 다시 받아 주세요."}</div>`;
       // 볼 수 있는 위시가 없으니 찜 안내와 '담긴 위시가 없어요' 문구는 숨긴다.
       document.querySelector(".banner").hidden = true;
       document.getElementById("shelfMeta").hidden = true;
@@ -513,11 +516,11 @@
       const sub = document.getElementById("qaSub");
       const list = document.getElementById("qaList");
       if (!currentHintQAs.length) {
-        sub.textContent = `${currentOwnerName}님에게 옵션이나 취향을 익명으로 물어보세요. 누가 물었는지는 알려지지 않아요.`;
+        sub.textContent = `사이즈나 취향이 헷갈리면 물어보세요. 누가 물었는지는 알 수 없어요.`;
         list.innerHTML = "";
         return;
       }
-      sub.textContent = `${currentOwnerName}님이 직접 남긴 힌트 답변 ${currentHintQAs.length}개`;
+      sub.textContent = `${currentOwnerName}님이 답한 질문 ${currentHintQAs.length}개`;
       list.innerHTML = currentHintQAs.map(qa => `
         <div class="qa-card">
           ${qa.wish_item_title ? `<div class="qa-item-tag">${escapeHtml(qa.wish_item_title)}</div>` : ""}
@@ -528,10 +531,10 @@
     }
 
     function openQaModal() {
-      document.getElementById("qaModalTitle").textContent = `${currentOwnerName}님에게 몰래 물어보기`;
-      document.getElementById("qaModalSub").textContent = `누가 보냈는지는 ${currentOwnerName}님에게 알려지지 않아요.`;
+      document.getElementById("qaModalTitle").textContent = `${currentOwnerName}님에게 익명으로 물어보기`;
+      document.getElementById("qaModalSub").textContent = "누가 물었는지는 알 수 없어요. 답하면 다른 친구도 볼 수 있어요.";
       const sel = document.getElementById("qaItemSelect");
-      const options = [`<option value="">전체 위시 · 선물 취향 질문</option>`].concat(
+      const options = [`<option value="">취향 질문</option>`].concat(
         currentItems.map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.title)}</option>`)
       );
       sel.innerHTML = options.join("");
@@ -584,7 +587,7 @@
       isSubmitting = true;
       errEl.textContent = "";
       btn.disabled = true;
-      btn.textContent = "보내는 중...";
+      btn.textContent = "보내는 중…";
 
       try {
         if (currentOwnerId) {
@@ -604,10 +607,10 @@
               Prefer: "return=minimal"
             },
             body: JSON.stringify(payload)
-          });
+          }).catch(() => { throw new Error(OFFLINE_MESSAGE); });
           if (!res.ok) {
             const body = await res.json().catch(() => null);
-            throw new Error(QA_REJECT_MESSAGES[body && body.message] || "질문 전송에 실패했어요. 잠시 후 다시 시도해 주세요.");
+            throw new Error(QA_REJECT_MESSAGES[body && body.message] || "질문을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
           }
           // 주인에게 푸시를 보낸다. 질문은 이미 저장됐으니 여기서 실패해도 넘어간다.
           fetch(`${SUPABASE_URL}/functions/v1/notify-hint-question`, {
@@ -621,9 +624,9 @@
           }).catch(() => {});
         }
         closeQaModal();
-        showWebToast("익명으로 힌트 질문을 보냈어요");
+        showWebToast("질문을 보냈어요");
       } catch (e) {
-        errEl.textContent = e.message || "전송 중 오류가 발생했어요.";
+        errEl.textContent = e.message || "질문을 보내지 못했어요. 다시 시도해 주세요.";
         btn.disabled = false;
         btn.textContent = "익명으로 보내기";
       } finally {
@@ -639,12 +642,12 @@
       document.getElementById("shelfMeta").textContent =
         currentItems.length > 0
           ? `${wanted.length}개${total > 0 ? " · " + formatKrw(total) : ""}`
-          : "아직 담긴 위시가 없어요";
+          : "";
 
       const grid = document.getElementById("wishGrid");
       if (currentItems.length === 0) {
         grid.className = "";
-        grid.innerHTML = `<div class="empty">아직 공개된 위시가 없거나 비공개 상태예요.<br/>모른척 앱에서 로그인 후 공유하면 바로 표시돼요.</div>`;
+        grid.innerHTML = `<div class="empty">아직 담은 위시가 없어요.<br/>위시를 담으면 이 링크에서 바로 보여요.</div>`;
         return;
       }
 
@@ -682,20 +685,20 @@
     // 찜 · 같이 사기 RPC (moashelf-ios의 20261216_lock_down_gift_reservations_and_chip_in.sql)
 
     const GIFT_STATUS_MESSAGES = {
-      already_reserved: "이미 다른 친구가 몰래 찜해둔 선물이에요.",
-      chip_in_active: "이미 친구들이 같이 사기로 준비 중인 선물이에요. '친구랑 같이 사기'에서 합류할 수 있어요.",
-      received: "이미 선물 받은 상품이에요.",
-      not_found: "위시를 찾지 못했어요. 새로고침 후 다시 시도해 주세요.",
+      already_reserved: "다른 친구가 먼저 찜했어요.",
+      chip_in_active: "이미 친구들이 같이 사고 있는 위시예요. ‘같이 사기’에서 함께할 수 있어요.",
+      received: "이미 선물 받은 위시예요.",
+      not_found: "위시를 찾지 못했어요. 새로고침해 주세요.",
       own_item: "내 위시에는 찜하거나 같이 사기를 열 수 없어요.",
       invalid_name: "이름은 1~16자로 입력해 주세요.",
-      invalid_pin: "비밀번호는 숫자 4자리로 입력해 주세요.",
+      invalid_pin: "숫자 4자리를 입력해 주세요.",
       invalid_message: "메모가 너무 길어요.",
       account_number: "계좌번호·전화번호 같은 긴 숫자는 적을 수 없어요.",
       rate_limited: "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.",
-      not_reserved: "현재 찜 되어 있지 않은 상품이에요.",
-      pin_mismatch: "비밀번호 4자리가 일치하지 않아요.",
-      locked: "비밀번호를 여러 번 틀려서 15분 뒤에 다시 시도할 수 있어요.",
-      full: "이미 목표 인원이 모두 모였어요.",
+      not_reserved: "지금은 찜한 사람이 없는 위시예요.",
+      pin_mismatch: "숫자가 맞지 않아요.",
+      locked: "여러 번 틀려서 15분 뒤에 다시 할 수 있어요.",
+      full: "이미 다 모였어요.",
       duplicate_name: "같은 이름으로 이미 참여한 친구가 있어요. 다른 이름을 써 주세요.",
       already_joined: "이미 같이 사기에 참여했어요.",
       not_member: "같이 사기에 참여한 친구만 볼 수 있어요.",
@@ -704,8 +707,10 @@
     };
 
     function giftMessage(status) {
-      return GIFT_STATUS_MESSAGES[status] || "처리 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.";
+      return GIFT_STATUS_MESSAGES[status] || "잠시 후 다시 시도해 주세요.";
     }
+
+    const OFFLINE_MESSAGE = "인터넷 연결을 확인하고 다시 시도해 주세요.";
 
     async function callRpc(name, params) {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
@@ -716,9 +721,9 @@
           Authorization: `Bearer ${SUPABASE_KEY}`
         },
         body: JSON.stringify(params)
-      });
+      }).catch(() => { throw new Error(OFFLINE_MESSAGE); });
       if (!res.ok) {
-        throw new Error(res.status === 429 ? giftMessage("rate_limited") : "서버 연결에 실패했어요. 잠시 후 다시 시도해 주세요.");
+        throw new Error(res.status === 429 ? giftMessage("rate_limited") : "지금 연결이 불안정해요. 잠시 후 다시 시도해 주세요.");
       }
       return res.json();
     }
@@ -778,7 +783,7 @@
     function productLinkHtml(btnClass, extraStyle) {
       const url = safeHttpUrl(activeItem && activeItem.product_url);
       if (!url) return "";
-      return `<a class="btn ${btnClass}" style="display:block;text-align:center;text-decoration:none;${extraStyle || ""}" href="${escapeHtml(url)}" target="_blank" rel="noopener">쇼핑몰에서 직접 구매하기 ↗</a>`;
+      return `<a class="btn ${btnClass}" style="display:block;text-align:center;text-decoration:none;${extraStyle || ""}" href="${escapeHtml(url)}" target="_blank" rel="noopener">쇼핑몰에서 상품 보기 ↗</a>`;
     }
 
     function openItem(id) {
@@ -840,24 +845,25 @@
       const waitNames = members.filter(m => !m.is_paid).map(m => m.participant_name);
       const statusParts = [];
       if (paidNames.length) statusParts.push(`송금 완료: ${paidNames.join(", ")}`);
-      if (waitNames.length) statusParts.push(`대기: ${waitNames.join(", ")}`);
+      if (waitNames.length) statusParts.push(`송금 전: ${waitNames.join(", ")}`);
       const statusLine = statusParts.length ? "\n" + statusParts.join(" · ") : "";
       const payLink = safePaymentLink(activeChipGroup.payment_link);
       const payLine = payLink ? `\n송금 링크: ${payLink}` : "";
       const url = `${location.origin}${location.pathname}?s=${encodeURIComponent(currentSlug)}&item=${encodeURIComponent(activeItem.id)}`;
-      const msg = `[비밀] ${currentOwnerName}님 '${activeItem.title}' 같이 사기 (${members.length}/${target}명${per > 0 ? " · 1인당 " + formatKrw(per) : ""})${statusLine}${payLine}\n${currentOwnerName}님 없는 단톡방에 공유해요\n${url}`;
+      const msg = `[비밀] ${currentOwnerName}님 '${activeItem.title}' 같이 사기 (${members.length}/${target}명${per > 0 ? " · 한 명당 " + formatKrw(per) : ""})${statusLine}${payLine}\n${currentOwnerName}님이 없는 대화방에 보내 주세요\n${url}`;
       navigator.clipboard?.writeText(msg).then(() => {
         const btn = document.getElementById("copyChipBtn");
-        if (btn) btn.textContent = "단톡방에 붙여넣을 문구를 복사했어요";
+        if (btn) btn.textContent = "복사했어요. 대화방에 붙여 넣어 주세요";
       }).catch(() => alert(msg));
     }
 
+    // 다른 기기에서 찜했거나 예전에 숫자를 직접 정했을 때만 쓴다.
     function cancelFormHtml() {
       return `
         <div style="margin-bottom:10px">
-          <input id="cPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="찜할 때 정한 숫자 4자리" />
+          <input id="cPin" class="field" maxlength="4" inputmode="numeric" type="text" autocomplete="off" placeholder="취소용 숫자 4자리" aria-label="취소용 숫자 4자리" />
           <div id="cErr" class="err"></div>
-          <button id="cSubmit" class="btn btn-soft" onclick="submitCancel()">찜 취소하기</button>
+          <button id="cSubmit" class="btn btn-soft" onclick="submitCancel()">찜 취소</button>
         </div>
       `;
     }
@@ -874,7 +880,7 @@
       const iAmOrganizer = Boolean(me && me.is_organizer);
       const payLink = safePaymentLink(group.payment_link);
       const listHtml = members.map(m => {
-        const paidLabel = m.is_paid ? "송금됨 ✓" : "대기";
+        const paidLabel = m.is_paid ? "송금 완료" : "송금 전";
         const paidControl = (iAmOrganizer || m.is_mine)
           ? `<button type="button" class="paid-btn ${m.is_paid ? "paid" : ""}" onclick="toggleChipPaid('${escapeHtml(m.id)}')">${paidLabel}</button>`
           : `<span class="paid-btn ${m.is_paid ? "paid" : ""}">${paidLabel}</span>`;
@@ -894,11 +900,11 @@
         `;
       }).join("");
       const payLinkBtn = payLink
-        ? `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px;padding:11px;font-size:13.5px;background:var(--accent-strong);color:var(--on-accent)" href="${escapeHtml(payLink)}" target="_blank" rel="noopener">토스 · 카카오페이 바로 송금 ↗</a>`
+        ? `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:8px;padding:11px;font-size:13.5px;background:var(--accent-strong);color:var(--on-accent)" href="${escapeHtml(payLink)}" target="_blank" rel="noopener">토스 · 카카오페이로 송금 ↗</a>`
         : "";
       const linkEditor = iAmOrganizer ? `
         <div style="margin-top:10px">
-          <input id="payLinkInput" class="field" type="url" inputmode="url" maxlength="180" placeholder="https://toss.me/아이디 또는 카카오페이 송금 링크" value="${escapeHtml(payLink)}" />
+          <input id="payLinkInput" class="field" type="url" inputmode="url" maxlength="180" placeholder="토스 · 카카오페이 송금 링크" value="${escapeHtml(payLink)}" />
           <div id="payLinkErr" class="err"></div>
           <button type="button" class="btn btn-soft" style="padding:11px;font-size:13.5px" onclick="savePaymentLink()">송금 링크 저장</button>
           <p class="hint">계좌번호는 저장하지 않아요. 송금 링크는 총무만 바꿀 수 있어요.</p>
@@ -907,22 +913,22 @@
       return `
         <div class="chip-box">
           <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700">
-            <span>${per > 0 ? `1인당 ${formatKrw(per)}` : `목표 ${target}명`}</span>
-            <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${members.length}/${target}명 참여 · 송금 ${paidCount}/${members.length}</span>
+            <span>${per > 0 ? `한 명당 ${formatKrw(per)}` : `목표 ${target}명`}</span>
+            <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${members.length}/${target}명</span>
           </div>
           <div class="fund-bar"><div class="fund-fill ${isFull ? "done" : ""}" style="width:${pct}%"></div></div>
           <div class="fund-meta">
-            <span style="color:${isFull ? "var(--green)" : "var(--sub)"}">${isFull ? "목표 인원 달성!" : `${rem}명만 더 모이면 완료!`}</span>
-            <span style="color:${isFull ? "var(--green)" : "var(--accent)"}">${pct}%</span>
+            <span style="color:${isFull ? "var(--green)" : "var(--sub)"}">${isFull ? "다 모였어요" : `${rem}명 더 모이면 돼요`}</span>
+            <span>${members.length}명 중 ${paidCount}명 송금 완료</span>
           </div>
           ${listHtml}
           ${payLinkBtn}
           ${linkEditor}
-          <button id="copyChipBtn" class="btn btn-primary" style="margin-top:10px;padding:11px;font-size:13.5px" onclick="copyChipInvite()">단톡방에 정산 · 같이 사기 복사</button>
+          <button id="copyChipBtn" class="btn btn-primary" style="margin-top:10px;padding:11px;font-size:13.5px" onclick="copyChipInvite()">같이 살 친구 초대 문구 복사</button>
         </div>
         ${productLinkHtml("btn-soft", "margin-top:8px")}
         <button type="button" class="link-btn" onclick="leaveChipIn()">같이 사기 참여 취소</button>
-        <p class="hint">${isFull ? "목표 인원이 모두 모였어요. 총무가 쇼핑몰에서 구매하고 1/N 정산해요." : "인원이 모이면 총무가 쇼핑몰에서 구매하고 카톡·토스로 1/N 정산해요."}</p>
+        <p class="hint">${isFull ? "이제 총무가 쇼핑몰에서 사고, 송금을 확인하면 끝이에요." : "다 모이면 총무가 쇼핑몰에서 사고 송금을 확인해요."}</p>
       `;
     }
 
@@ -931,9 +937,6 @@
       const typed = [...document.querySelectorAll("#mBody input")].map(el => [el.id, el.value]);
       drawModal();
       typed.forEach(([id, value]) => { const el = document.getElementById(id); if (el && value) el.value = value; });
-      const name = typed.find(([id, value]) => (id === "rName" || id === "chName") && value);
-      const other = document.getElementById(name && name[0] === "rName" ? "chName" : "rName");
-      if (name && other && !other.value) other.value = name[1];
     }
 
     function drawModal() {
@@ -942,28 +945,32 @@
       document.getElementById("mSub").textContent = [brandLabel(activeItem), formatKrw(activeItem.price)].filter(Boolean).join(" · ");
       const body = document.getElementById("mBody");
 
-      if (readLocal(myReservationKey(activeItem.id))) {
+      const reserved = readLocal(myReservationKey(activeItem.id));
+      if (reserved) {
         body.innerHTML = `
-          <div class="banner">내가 몰래 찜한 선물이에요. ${escapeHtml(currentOwnerName)}님에게는 보이지 않아요.</div>
-          ${cancelFormHtml()}
+          <div class="banner">내가 몰래 찜했어요. ${escapeHtml(currentOwnerName)}님에게는 안 보여요.</div>
           ${productLinkHtml("btn-primary")}
-          <p class="hint">실제 결제·배송은 쇼핑몰에서 직접 진행해요.</p>
+          ${reserved.pin ? `
+            <div id="cErr" class="err"></div>
+            <button id="cSubmit" class="btn btn-soft" style="margin-top:8px" onclick="submitCancel('${escapeHtml(reserved.pin)}')">찜 취소</button>
+            <p class="hint">다른 기기에서 취소할 때 쓰는 숫자: ${escapeHtml(reserved.pin)}</p>
+          ` : `<div style="margin-top:8px">${cancelFormHtml()}</div>`}
         `;
         return;
       }
 
       if (activeItem.received) {
-        body.innerHTML = `<div class="banner">${escapeHtml(currentOwnerName)}님이 이미 선물 받은 상품이에요.</div>${productLinkHtml("btn-soft")}`;
+        body.innerHTML = `<div class="banner">${escapeHtml(currentOwnerName)}님이 이미 선물 받은 위시예요.</div>${productLinkHtml("btn-soft")}`;
         return;
       }
 
       const memoHtml = activeItem.option_memo
-        ? `<p style="background:var(--soft);padding:10px 12px;border-radius:10px;color:var(--ink)">메모: ${escapeHtml(activeItem.option_memo)}</p>`
+        ? `<p style="background:var(--soft);padding:10px 12px;border-radius:10px;color:var(--ink)">원하는 옵션: ${escapeHtml(activeItem.option_memo)}</p>`
         : "";
       const tabsHtml = `
         <div class="mode-tabs">
-          <button class="mode-tab ${activeModalTab === "reserve" ? "active" : ""}" onclick="switchTab('reserve')">혼자 몰래 찜</button>
-          <button class="mode-tab ${activeModalTab === "chipin" ? "active" : ""}" onclick="switchTab('chipin')">친구랑 같이 사기</button>
+          <button class="mode-tab ${activeModalTab === "reserve" ? "active" : ""}" onclick="switchTab('reserve')">몰래 찜</button>
+          <button class="mode-tab ${activeModalTab === "chipin" ? "active" : ""}" onclick="switchTab('chipin')">같이 사기</button>
         </div>
       `;
 
@@ -971,14 +978,11 @@
         body.innerHTML = `
           ${memoHtml}
           ${tabsHtml}
-          <input id="rName" class="field" maxlength="16" placeholder="내 이름 또는 닉네임 (필수)" />
-          <input id="rPin" class="field" maxlength="4" inputmode="numeric" type="password" placeholder="취소용 숫자 4자리" />
-          <input id="rMsg" class="field" maxlength="60" placeholder="다른 친구에게 남길 짧은 메모 (선택)" />
           <div id="rErr" class="err"></div>
           <button id="rSubmit" class="btn btn-primary" onclick="submitReserve()">몰래 찜하기</button>
           ${productLinkHtml("btn-soft", "margin-top:8px")}
-          <p class="hint">이미 다른 친구가 찜했거나 같이 사기를 준비 중이면 바로 알려드려요. 실제 구매·배송은 쇼핑몰에서 직접 진행해요.</p>
-          ${activeCancelOpen ? cancelFormHtml() : `<button type="button" class="link-btn" onclick="openCancelForm()">다른 기기에서 찜했나요? 찜 취소하기</button>`}
+          <p class="hint">찜한 건 ${escapeHtml(currentOwnerName)}님에게 안 보여요. 결제와 배송은 쇼핑몰에서 해요.</p>
+          ${activeCancelOpen ? cancelFormHtml() : `<button type="button" class="link-btn" onclick="openCancelForm()">다른 기기에서 찜했나요?</button>`}
         `;
         return;
       }
@@ -988,7 +992,7 @@
         body.innerHTML = `
           ${memoHtml}
           ${tabsHtml}
-          ${activeChipGroup ? chipGroupHtml(activeChipGroup) : `<div class="chip-box" style="font-size:13px;color:var(--sub)">같이 사기 현황을 불러오는 중...</div>`}
+          ${activeChipGroup ? chipGroupHtml(activeChipGroup) : `<div class="chip-box" style="font-size:13px;color:var(--sub)">같이 사기 현황을 불러오는 중…</div>`}
         `;
         return;
       }
@@ -998,18 +1002,18 @@
         ${memoHtml}
         ${tabsHtml}
         <div class="chip-box">
-          <div style="font-size:14px;font-weight:700">${per > 0 ? `${selectedChipTarget}명이 같이 사면 1인당 ${formatKrw(per)}` : `목표 ${selectedChipTarget}명`}</div>
-          <p class="hint" style="margin-top:6px">이미 진행 중인 같이 사기가 있으면 그 인원에 맞춰 합류해요. 명단과 송금 현황은 참여한 친구끼리만 볼 수 있어요.</p>
+          <div style="font-size:14px;font-weight:700">${per > 0 ? `${selectedChipTarget}명이 나누면 한 명당 ${formatKrw(per)}` : `목표 ${selectedChipTarget}명`}</div>
+          <p class="hint" style="margin-top:6px">먼저 시작한 친구가 있으면 그 인원에 맞춰 함께해요. 참여한 친구끼리만 볼 수 있어요.</p>
         </div>
         <div class="count-row">
           ${[2,3,4,5].map(n => `<button class="count-btn ${selectedChipTarget === n ? "active" : ""}" onclick="setChipTarget(${n})">${n}명</button>`).join("")}
         </div>
-        <input id="chName" class="field" maxlength="16" placeholder="참여할 내 이름 (필수)" />
+        <input id="chName" class="field" maxlength="16" placeholder="내 이름" />
         <input id="chMsg" class="field" maxlength="40" placeholder="친구들에게 한마디 (선택)" />
         <div id="chErr" class="err"></div>
         <button id="chSubmit" class="btn btn-primary" onclick="submitChipIn()">같이 사기 참여</button>
         ${productLinkHtml("btn-soft", "margin-top:8px")}
-        <p class="hint">인원이 모이면 총무가 쇼핑몰에서 구매하고 카톡·토스로 1/N 정산해요.</p>
+        <p class="hint">다 모이면 총무가 쇼핑몰에서 사고 송금을 확인해요.</p>
       `;
     }
 
@@ -1029,7 +1033,7 @@
         if (status === "updated") {
           member.is_paid = nextPaid;
           renderModal();
-          showWebToast(nextPaid ? "송금 완료 체크됨" : "송금 대기로 변경됨");
+          showWebToast(nextPaid ? "송금 완료로 표시했어요" : "송금 전으로 바꿨어요");
         } else {
           showWebToast(giftMessage(status));
         }
@@ -1058,7 +1062,7 @@
         if (status === "updated") {
           activeChipGroup.payment_link = link || null;
           renderModal();
-          showWebToast(link ? "송금 링크 등록됨" : "송금 링크 삭제됨");
+          showWebToast(link ? "송금 링크를 등록했어요" : "송금 링크를 삭제했어요");
         } else {
           errEl.textContent = giftMessage(status);
         }
@@ -1084,7 +1088,7 @@
           activeChipGroup = null;
           renderGrid();
           renderModal();
-          showWebToast("같이 사기 참여를 취소했어요.");
+          showWebToast("같이 사기 참여를 취소했어요");
         } else {
           showWebToast(giftMessage(status));
         }
@@ -1107,7 +1111,7 @@
       isSubmitting = true;
       errEl.textContent = "";
       document.getElementById("chSubmit").disabled = true;
-      document.getElementById("chSubmit").textContent = "참여 저장 중...";
+      document.getElementById("chSubmit").textContent = "참여하는 중…";
 
       try {
         const data = await callRpc("join_chip_in", {
@@ -1126,9 +1130,9 @@
         activeChipGroup = data.group;
         renderGrid();
         renderModal();
-        showWebToast("같이 사기에 참여했어요.");
+        showWebToast("같이 사기에 참여했어요");
       } catch (e) {
-        errEl.textContent = e.message || "참여 중 오류가 발생했어요.";
+        errEl.textContent = e.message || "참여하지 못했어요. 다시 시도해 주세요.";
         document.getElementById("chSubmit").disabled = false;
         document.getElementById("chSubmit").textContent = "같이 사기 참여";
       } finally {
@@ -1140,51 +1144,65 @@
       document.getElementById("modalBg").classList.remove("open");
     }
 
+    // 이름이나 숫자를 묻지 않고 한 번에 찜한다. 취소용 숫자는 이 기기에 저장한다.
     async function submitReserve() {
       if (isSubmitting || !activeItem) return;
-      const name = document.getElementById("rName").value.trim();
-      const pin = document.getElementById("rPin").value.trim();
-      const msg = (document.getElementById("rMsg")?.value || "").trim();
       const errEl = document.getElementById("rErr");
-      if (!name || name.length > 16) { errEl.textContent = giftMessage("invalid_name"); return; }
-      if (!/^\d{4}$/.test(pin)) { errEl.textContent = giftMessage("invalid_pin"); return; }
-      if (containsAccountNumber(name) || containsAccountNumber(msg)) { errEl.textContent = giftMessage("account_number"); return; }
+      const btn = document.getElementById("rSubmit");
       if (activeItem.isDemo) { showWebToast("예시 위시라 실제로 저장되지 않아요."); return; }
+
+      const itemId = activeItem.id;
+      const pendingKey = `hint.reserving.${itemId}`;
+      // 지난번에 응답을 못 받았으면 서버에 내 찜이 남아 있을 수 있다.
+      const pending = readLocal(pendingKey);
+      const pin = pending || String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, "0");
+      const reserve = () => callRpc("reserve_wish_item", {
+        p_wish_item_id: itemId,
+        p_reserver_name: `친구 ${Math.random().toString(16).slice(2, 8).toUpperCase()}`,
+        p_pin: pin,
+        p_secret_message: null
+      });
 
       isSubmitting = true;
       errEl.textContent = "";
-      document.getElementById("rSubmit").disabled = true;
-      document.getElementById("rSubmit").textContent = "비밀 찜 저장 중...";
+      btn.disabled = true;
+      btn.textContent = "찜하는 중…";
+      writeLocal(pendingKey, pin);
 
       try {
-        const status = await callRpc("reserve_wish_item", {
-          p_wish_item_id: activeItem.id,
-          p_reserver_name: name,
-          p_pin: pin,
-          p_secret_message: msg || null
-        });
+        let status = await reserve();
+        if (status === "already_reserved" && pending
+            && await callRpc("cancel_wish_reservation", { p_wish_item_id: itemId, p_pin: pin }) === "cancelled") {
+          status = await reserve();
+        }
+        writeLocal(pendingKey, null);
         if (status !== "reserved") {
           errEl.textContent = giftMessage(status);
-          document.getElementById("rSubmit").disabled = false;
-          document.getElementById("rSubmit").textContent = "몰래 찜하기";
+          btn.disabled = false;
+          btn.textContent = "몰래 찜하기";
           return;
         }
-        writeLocal(myReservationKey(activeItem.id), { name: name });
+        writeLocal(myReservationKey(itemId), { pin });
         renderGrid();
         closeModal();
-        showWebToast(`몰래 찜했어요. ${currentOwnerName}님에게는 보이지 않아요.`);
+        if (readLocal(myReservationKey(itemId))) {
+          showWebToast(`몰래 찜했어요. ${currentOwnerName}님에게는 안 보여요.`);
+        } else {
+          // 저장이 막힌 브라우저에서는 숫자를 직접 알려 준다.
+          alert(`몰래 찜했어요. 취소용 숫자: ${pin}`);
+        }
       } catch (e) {
-        errEl.textContent = e.message || "처리 중 오류가 발생했어요.";
-        document.getElementById("rSubmit").disabled = false;
-        document.getElementById("rSubmit").textContent = "몰래 찜하기";
+        errEl.textContent = e.message || giftMessage("");
+        btn.disabled = false;
+        btn.textContent = "몰래 찜하기";
       } finally {
         isSubmitting = false;
       }
     }
 
-    async function submitCancel() {
+    async function submitCancel(savedPin) {
       if (isSubmitting || !activeItem) return;
-      const pin = (document.getElementById("cPin")?.value || "").trim();
+      const pin = savedPin || (document.getElementById("cPin")?.value || "").trim();
       const errEl = document.getElementById("cErr");
       if (!/^\d{4}$/.test(pin)) { errEl.textContent = giftMessage("invalid_pin"); return; }
       if (activeItem.isDemo) { showWebToast("예시 위시라 실제로 저장되지 않아요."); return; }
@@ -1192,7 +1210,7 @@
       isSubmitting = true;
       errEl.textContent = "";
       document.getElementById("cSubmit").disabled = true;
-      document.getElementById("cSubmit").textContent = "취소 확인 중...";
+      document.getElementById("cSubmit").textContent = "취소하는 중…";
 
       try {
         const status = await callRpc("cancel_wish_reservation", {
@@ -1203,16 +1221,16 @@
           writeLocal(myReservationKey(activeItem.id), null);
           renderGrid();
           closeModal();
-          showWebToast(status === "cancelled" ? "찜을 취소했어요." : giftMessage(status));
+          showWebToast(status === "cancelled" ? "찜을 취소했어요" : giftMessage(status));
           return;
         }
         errEl.textContent = giftMessage(status);
         document.getElementById("cSubmit").disabled = false;
-        document.getElementById("cSubmit").textContent = "찜 취소하기";
+        document.getElementById("cSubmit").textContent = "찜 취소";
       } catch (e) {
-        errEl.textContent = e.message || "취소 중 오류가 발생했어요.";
+        errEl.textContent = e.message || "취소하지 못했어요. 다시 시도해 주세요.";
         document.getElementById("cSubmit").disabled = false;
-        document.getElementById("cSubmit").textContent = "찜 취소하기";
+        document.getElementById("cSubmit").textContent = "찜 취소";
       } finally {
         isSubmitting = false;
       }
