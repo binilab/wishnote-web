@@ -127,7 +127,7 @@
       display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--accent);
       background: var(--accent-soft); padding: 2px 7px; border-radius: 999px; margin-bottom: 5px;
     }
-    .qa-q { font-size: 12.5px; font-weight: 600; color: var(--sub); line-height: 1.45; }
+    .qa-q { white-space: pre-line; font-size: 12.5px; font-weight: 600; color: var(--sub); line-height: 1.45; }
     .qa-a { font-size: 13.5px; font-weight: 700; color: var(--ink); margin-top: 4px; line-height: 1.45; }
     .qa-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .qa-chip {
@@ -150,6 +150,8 @@
       transition: transform 0.14s ease;
     }
     .card:active { transform: scale(0.97); }
+    .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 14px; }
+    .card.received .photo-box img, .card.received .photo-placeholder { opacity: 0.45; }
     .card .brand, .card .name, .card .price { padding: 0 2px; }
     .photo-box {
       position: relative; aspect-ratio: 0.84; border-radius: 14px; overflow: hidden;
@@ -212,6 +214,7 @@
       display: none; align-items: flex-end; justify-content: center; z-index: 30;
     }
     .modal-bg.open { display: flex; }
+    body:has(.modal-bg.open) { overflow: hidden; }
     .sheet {
       width: 100%; max-width: 440px; background: var(--surface); border-radius: 20px 20px 0 0;
       padding: 20px 20px 32px; max-height: 85vh; overflow-y: auto;
@@ -220,7 +223,7 @@
     .sheet p { font-size: 13px; color: var(--sub); margin-bottom: 14px; }
     .field {
       width: 100%; padding: 12px; border-radius: 11px; border: none;
-      background: var(--soft); color: var(--ink); font-size: 14px; margin-bottom: 10px;
+      background: var(--soft); color: var(--ink); font-size: 16px; margin-bottom: 10px; /* 16px보다 작으면 아이폰에서 화면이 확대된다 */
     }
     .btn {
       width: 100%; padding: 14px; border-radius: 12px; border: none;
@@ -271,7 +274,7 @@
   </div>
 
   <div class="modal-bg" id="modalBg" onclick="if (event.target === this) closeModal()">
-    <div class="sheet">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mTitle">
       <h2 id="mTitle"></h2>
       <p id="mSub"></p>
       <div id="mBody"></div>
@@ -280,10 +283,10 @@
   </div>
 
   <div class="modal-bg" id="qaModalBg" onclick="if (event.target === this) closeQaModal()">
-    <div class="sheet">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="qaModalTitle">
       <h2 id="qaModalTitle">익명으로 몰래 물어보기</h2>
       <p id="qaModalSub">누가 보냈는지는 상대에게 알려지지 않아요.</p>
-      <select id="qaItemSelect" class="field"></select>
+      <select id="qaItemSelect" class="field" aria-label="질문할 위시"></select>
       <div class="qa-chips">
         <button type="button" class="qa-chip" onclick="pickQaPrompt('컬러나 옵션 추천해줘!')">컬러·옵션 추천</button>
         <button type="button" class="qa-chip" onclick="pickQaPrompt('정사이즈로 가도 괜찮아?')">사이즈 팁</button>
@@ -331,6 +334,11 @@
       return String(text || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[s]));
     }
 
+    // 예전 앱은 브랜드를 비우면 "직접 등록"을 넣었다. 브랜드가 아니므로 보여주지 않는다.
+    function brandLabel(item) {
+      return item.brand === "직접 등록" ? "" : item.brand || "";
+    }
+
     function formatBirthdayDday(raw) {
       if (!raw) return "";
       const parts = String(raw).split("-").map(Number).filter(n => !Number.isNaN(n));
@@ -363,6 +371,7 @@
 
       let slug = rawSlug;
       let foundOwner = false;
+      let loadFailed = false;
       try {
         if (!slug) {
           let ownerId = null;
@@ -377,6 +386,7 @@
               `${SUPABASE_URL}/rest/v1/profiles?handle=ilike.${encodeURIComponent("@" + cleanHandle)}&select=id&limit=1`,
               { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
             );
+            if (!pRes.ok) throw new Error("profile");
             const pRows = await pRes.json();
             ownerId = Array.isArray(pRows) && pRows[0] ? pRows[0].id : null;
           }
@@ -387,18 +397,20 @@
               `${SUPABASE_URL}/rest/v1/shelves?owner_id=eq.${encodeURIComponent(ownerId)}&select=slug&order=created_at.asc&limit=1`,
               { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
             );
+            if (!sRes.ok) throw new Error("shelf");
             const sRows = await sRes.json();
             if (Array.isArray(sRows) && sRows[0]?.slug) {
               slug = sRows[0].slug;
             }
           }
         }
-      } catch (_) {}
+      } catch (_) { loadFailed = true; }
 
+      const linkedItemId = (params.get("item") || "").trim();
       currentSlug = slug;
       document.getElementById("deepLinkBtn").href = rawCode
         ? ("hint://invite?code=" + encodeURIComponent(rawCode.toUpperCase()))
-        : (slug ? "hint://s/" + encodeURIComponent(slug) : "hint://");
+        : (slug ? "hint://s/" + encodeURIComponent(slug) + (linkedItemId ? "?item=" + encodeURIComponent(linkedItemId) : "") : "hint://");
 
       if (slug) {
         try {
@@ -421,11 +433,20 @@
               // 사진이 없는 위시에 다른 상품 사진을 대신 넣으면 실제 상품으로 오해할 수 있어 기본 카드로 둔다.
               image_url: safeHttpUrl(w.image_url),
               isDemo: false,
-            }));
+            })).sort((a, b) => Number(Boolean(a.received)) - Number(Boolean(b.received)));
             renderGrid();
+            if (linkedItemId) openItem(linkedItemId);
             return;
           }
-        } catch (_) {}
+        } catch (_) { loadFailed = true; }
+      }
+
+      if (loadFailed) {
+        document.getElementById("shelfTitle").textContent = "위시리스트를 불러오지 못했어요";
+        document.getElementById("wishGrid").innerHTML = `<div class="empty">인터넷 연결을 확인한 뒤 다시 시도해 주세요.<br/><button class="btn btn-primary" style="max-width:180px;margin-top:16px" onclick="location.reload()">다시 시도</button></div>`;
+        document.querySelector(".banner").hidden = true;
+        document.getElementById("shelfMeta").hidden = true;
+        return;
       }
 
       document.getElementById("shelfTitle").textContent = foundOwner ? "친구에게만 공개된 위시예요" : "위시리스트를 찾지 못했어요";
@@ -610,11 +631,14 @@
       }
     }
 
+    const PLACEHOLDER_HTML = `<div class="photo-placeholder" aria-hidden="true"><svg viewBox="0 0 98.56 81.93" fill="currentColor"><path fill-rule="evenodd" d="M11.05,10.57L76.24,0.25C84.46,-1.06 89.81,2.84 91.11,11.05L98.31,56.49C99.61,64.7 95.72,70.06 87.5,71.36L22.32,81.68C14.1,82.99 8.74,79.1 7.44,70.88L0.25,25.44C-1.06,17.23 2.84,11.87 11.05,10.57ZM22.52,25.46C20.31,25.81 19.26,27.25 19.61,29.46L24.62,61.07C24.97,63.28 26.41,64.33 28.62,63.98L76.03,56.47C78.25,56.12 79.29,54.68 78.94,52.47L73.94,20.86C73.59,18.65 72.14,17.6 69.93,17.95Z"/></svg></div>`;
+
     function renderGrid() {
-      const total = currentItems.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
+      const wanted = currentItems.filter(i => !i.received);
+      const total = wanted.reduce((sum, i) => sum + (Number(i.price) || 0), 0);
       document.getElementById("shelfMeta").textContent =
         currentItems.length > 0
-          ? `${currentItems.length}개${total > 0 ? " · " + formatKrw(total) : ""}`
+          ? `${wanted.length}개${total > 0 ? " · " + formatKrw(total) : ""}`
           : "아직 담긴 위시가 없어요";
 
       const grid = document.getElementById("wishGrid");
@@ -627,19 +651,21 @@
       grid.className = "grid";
       grid.innerHTML = currentItems.map(item => {
         // 웹에서는 방문자가 위시 주인인지 알 수 없어서 찜 여부를 표시하지 않고, 이 기기에서 내가 한 것만 보여준다.
-        const badgeHtml = readLocal(myReservationKey(item.id))
+        const badgeHtml = item.received
+          ? `<span class="badge">선물 받음</span>`
+          : readLocal(myReservationKey(item.id))
           ? `<span class="badge green">내가 찜함</span>`
           : (readLocal(myChipInKey(item.id)) ? `<span class="badge dark">같이 사기 참여 중</span>` : "");
         const photoHtml = item.image_url
-          ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />`
-          : `<div class="photo-placeholder" aria-label="기본 위시 이미지"><svg viewBox="0 0 98.56 81.93" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M11.05,10.57L76.24,0.25C84.46,-1.06 89.81,2.84 91.11,11.05L98.31,56.49C99.61,64.7 95.72,70.06 87.5,71.36L22.32,81.68C14.1,82.99 8.74,79.1 7.44,70.88L0.25,25.44C-1.06,17.23 2.84,11.87 11.05,10.57ZM22.52,25.46C20.31,25.81 19.26,27.25 19.61,29.46L24.62,61.07C24.97,63.28 26.41,64.33 28.62,63.98L76.03,56.47C78.25,56.12 79.29,54.68 78.94,52.47L73.94,20.86C73.59,18.65 72.14,17.6 69.93,17.95Z"/></svg></div>`;
+          ? `<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" onerror="this.outerHTML = PLACEHOLDER_HTML" />`
+          : PLACEHOLDER_HTML;
         return `
-        <div class="card" onclick="openItem('${escapeHtml(item.id)}')">
+        <div class="card${item.received ? " received" : ""}" role="button" tabindex="0" onclick="openItem('${escapeHtml(item.id)}')" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
           <div class="photo-box">
             ${photoHtml}
             ${badgeHtml}
           </div>
-          <div class="brand">${escapeHtml(item.brand)}</div>
+          <div class="brand">${escapeHtml(brandLabel(item))}</div>
           <div class="name">${escapeHtml(item.title)}</div>
           <div class="price">${formatKrw(item.price)}</div>
         </div>
@@ -762,6 +788,7 @@
       activeCancelOpen = false;
       activeChipGroup = null;
       selectedChipTarget = 4;
+      document.getElementById("mBody").innerHTML = "";
       renderModal();
       document.getElementById("modalBg").classList.add("open");
       if (activeModalTab === "chipin") loadMyChipGroup();
@@ -817,7 +844,7 @@
       const statusLine = statusParts.length ? "\n" + statusParts.join(" · ") : "";
       const payLink = safePaymentLink(activeChipGroup.payment_link);
       const payLine = payLink ? `\n송금 링크: ${payLink}` : "";
-      const url = `${location.origin}${location.pathname}?s=${encodeURIComponent(currentSlug)}`;
+      const url = `${location.origin}${location.pathname}?s=${encodeURIComponent(currentSlug)}&item=${encodeURIComponent(activeItem.id)}`;
       const msg = `[비밀] ${currentOwnerName}님 '${activeItem.title}' 같이 사기 (${members.length}/${target}명${per > 0 ? " · 1인당 " + formatKrw(per) : ""})${statusLine}${payLine}\n${currentOwnerName}님 없는 단톡방에 공유해요\n${url}`;
       navigator.clipboard?.writeText(msg).then(() => {
         const btn = document.getElementById("copyChipBtn");
@@ -899,10 +926,20 @@
       `;
     }
 
+    // 인원이나 탭을 바꿔도 적어 둔 이름 · 메모가 지워지지 않게 한다.
     function renderModal() {
+      const typed = [...document.querySelectorAll("#mBody input")].map(el => [el.id, el.value]);
+      drawModal();
+      typed.forEach(([id, value]) => { const el = document.getElementById(id); if (el && value) el.value = value; });
+      const name = typed.find(([id, value]) => (id === "rName" || id === "chName") && value);
+      const other = document.getElementById(name && name[0] === "rName" ? "chName" : "rName");
+      if (name && other && !other.value) other.value = name[1];
+    }
+
+    function drawModal() {
       if (!activeItem) return;
       document.getElementById("mTitle").textContent = activeItem.title;
-      document.getElementById("mSub").textContent = `${activeItem.brand} · ${formatKrw(activeItem.price)}`;
+      document.getElementById("mSub").textContent = [brandLabel(activeItem), formatKrw(activeItem.price)].filter(Boolean).join(" · ");
       const body = document.getElementById("mBody");
 
       if (readLocal(myReservationKey(activeItem.id))) {
@@ -912,6 +949,11 @@
           ${productLinkHtml("btn-primary")}
           <p class="hint">실제 결제·배송은 쇼핑몰에서 직접 진행해요.</p>
         `;
+        return;
+      }
+
+      if (activeItem.received) {
+        body.innerHTML = `<div class="banner">${escapeHtml(currentOwnerName)}님이 이미 선물 받은 상품이에요.</div>${productLinkHtml("btn-soft")}`;
         return;
       }
 
@@ -1187,6 +1229,10 @@
         }
       }, 1100);
     }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") { closeModal(); closeQaModal(); }
+    });
 
     loadShelf();
   </script>
