@@ -1,6 +1,6 @@
 const SUPABASE_URL = "https://ifrnwtnkotgxrcpniqgm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_CCzmUVXcDZ9mpbH2Sx4vww_CO9ccnXF";
-const DEFAULT_IMG = "https://hint.dotzip.app/assets/hint-og.jpg";
+const DEFAULT_IMG = "https://hint.dotzip.app/assets/moreuncheok-og.png";
 
 function escapeAttr(str) {
   return String(str || "")
