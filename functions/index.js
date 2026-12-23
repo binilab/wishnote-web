@@ -94,7 +94,7 @@ export async function onRequest(context) {
     const items = Array.isArray(shelf.wish_items) ? shelf.wish_items : [];
     const sorted = [...items].sort((a, b) => (a.priority === "must" ? -1 : b.priority === "must" ? 1 : 0));
     const topItem = sorted[0];
-    const ogTitle = `${shelf.title || `${shelf.owner_name}의 위시`}${ddayBadge} — HINT`;
+    const ogTitle = `${shelf.title || `${shelf.owner_name}의 위시`}${ddayBadge} — 눈독`;
     const ogDesc = topItem
       ? `${topItem.title}${items.length > 1 ? ` 외 ${items.length - 1}개` : ""} · 앱 없이 몰래 찜하고 익명으로 힌트 물어보기`
       : `${shelf.owner_name}님의 위시리스트 · 앱 없이 몰래 찜하고 익명으로 힌트 물어보기`;
