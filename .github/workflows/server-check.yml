@@ -1,0 +1,32 @@
+# 서버와 웹 페이지가 살아 있는지 하루 여섯 번 읽어 본다. 실패하면 GitHub가 메일로 알려 준다.
+# Supabase 무료 요금제는 일주일 동안 요청이 적으면 서버를 멈추므로, 그것도 함께 막는다.
+# 공개 저장소에서는 60일 동안 커밋이 없으면 예약 실행이 꺼진다. 꺼지면 Actions 탭에서 다시 켠다.
+name: 서버 확인
+
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API: https://ifrnwtnkotgxrcpniqgm.supabase.co
+      # 웹 페이지에도 들어 있는 공개용(publishable) 키
+      KEY: sb_publishable_CCzmUVXcDZ9mpbH2Sx4vww_CO9ccnXF
+    steps:
+      - name: 웹 페이지
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 --max-time 30 -o /dev/null https://hint.dotzip.app/
+      - name: 로그인 서버
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 --max-time 30 -H "apikey: $KEY" -o /dev/null "$API/auth/v1/health"
+      - name: 데이터베이스
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 --max-time 30 -H "apikey: $KEY" -o /dev/null "$API/rest/v1/shelves?select=id&limit=1"
+          curl -fsS --retry 3 --retry-delay 20 --max-time 30 -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -d '{"p_slug":"server-check"}' -o /dev/null "$API/rest/v1/rpc/get_shared_shelf"

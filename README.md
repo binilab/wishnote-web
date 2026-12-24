@@ -13,6 +13,7 @@
 | `.well-known/apple-app-site-association` | 공유 링크를 앱에서 바로 열기 위한 유니버설 링크 설정 |
 | `support.html`, `privacy.html`, `terms.html` | 고객 지원, 개인정보 처리방침, 이용약관 |
 | `admin.html` | 운영자용 신고·문의 관리 화면 (관리자 계정 전용) |
+| `.github/workflows/server-check.yml` | 서버와 웹 페이지가 살아 있는지 하루 여섯 번 확인. 실패하면 GitHub가 메일을 보냄 |
 | `assets/` | 예시 목록 이미지와 링크 미리보기 기본 이미지(`moreuncheok-og.png`, 이전 링크용 `hint-og.jpg`) |
 
 데이터는 Supabase에서 읽어 옵니다. 코드에 있는 Supabase 키는 브라우저에서 쓰는 publishable 키입니다.
