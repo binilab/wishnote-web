@@ -784,13 +784,23 @@
     const myChipInKey = id => `hint.chipin.${id}`;
 
     // 계좌번호 · 카드번호 · 전화번호처럼 10~16자리로 이어지는 숫자 (서버 private.contains_account_number와 같은 규칙)
-    // 익명 질문 금칙어. 앱(ReservationPolicy.blockedWords) · 서버(private.contains_blocked_words)와 같이 맞춘다.
+    // 다른 사람에게 보이는 글의 금칙어. 앱(ReservationPolicy.blockedWords) · 서버(private.contains_blocked_words)와 같이 맞춘다.
     const BLOCKED_WORDS = [
       "시발", "씨발", "씨빨", "시빨", "씹새", "ㅅㅂ", "ㅆㅂ", "병신", "븅신", "ㅂㅅ",
       "개새끼", "존나", "좆", "닥쳐", "뒤져라", "죽어라", "죽여버",
       "미친년", "미친놈", "창녀", "느금",
       "fuck", "shit", "bitch"
     ];
+    // 욕설과 글자가 겹치는 평범한 말 (다시발매, 즉시발송, 어느금액)
+    const HARMLESS_BEFORE = { "시발": "혹다즉역", "씨발": "글날솜저", "씨빨": "글날솜저", "병신": "꽃화", "느금": "어" };
+    const HARMLESS_AFTER = { "시발": "송매행표레권점역", "시빨": "래간강대", "씨빨": "래간강대", "창녀": "석" };
+    // `시 1 발`은 잡고, 두 낱말이 우연히 이어진 `혹시 발 사이즈`, `어느 금액대`는 잡지 않는다.
+    const BLOCKED_PATTERN = new RegExp(BLOCKED_WORDS.map(word => {
+      const letters = "a-z가-힣ㄱ-ㅎㅏ-ㅣ";
+      const spaced = `(?:^|[^${letters}0-9])` + [...word].join(`[^${letters}]*`);
+      const joined = (HARMLESS_BEFORE[word] ? `(?:^|[^${HARMLESS_BEFORE[word]}])` : "") + [...word].join(`[^${letters}\\s]*`);
+      return `(?:${spaced}|${joined})` + (HARMLESS_AFTER[word] ? `(?![${HARMLESS_AFTER[word]}])` : "");
+    }).join("|"));
 
     const QA_REJECT_MESSAGES = {
       hint_questions_closed: "지금은 익명 질문을 받지 않고 있어요.",
@@ -800,8 +810,7 @@
     };
 
     function containsBlockedWords(text) {
-      const compact = String(text || "").toLowerCase().replace(/[\s\p{P}\p{S}0-9]/gu, "");
-      return compact.length > 0 && BLOCKED_WORDS.some(word => compact.includes(word));
+      return BLOCKED_PATTERN.test(String(text || "").normalize("NFC").toLowerCase());
     }
 
     function containsAccountNumber(text) {
@@ -1146,6 +1155,7 @@
       const errEl = document.getElementById("chErr");
       if (!name || name.length > 16) { errEl.textContent = giftMessage("invalid_name"); return; }
       if (containsAccountNumber(name) || containsAccountNumber(msg)) { errEl.textContent = giftMessage("account_number"); return; }
+      if (containsBlockedWords(name) || containsBlockedWords(msg)) { errEl.textContent = "욕설은 적을 수 없어요."; return; }
       if (activeItem.isDemo) { showWebToast("예시 위시라 실제로 저장되지 않아요."); return; }
 
       isSubmitting = true;
