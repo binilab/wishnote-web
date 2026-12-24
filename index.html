@@ -144,6 +144,9 @@
       text-align: center; padding: 60px 20px;
       color: var(--sub); font-size: 14px; line-height: 1.6;
     }
+    .invite { max-width: 320px; margin: 0 auto; padding: 36px 0 20px; text-align: center; color: var(--sub); font-size: 14px; line-height: 1.6; }
+    .invite-code { margin: 18px 0; padding: 18px; border-radius: 14px; background: var(--soft); color: var(--ink); font-size: 24px; font-weight: 700; letter-spacing: 0.04em; user-select: all; -webkit-user-select: all; }
+    .invite-note { margin-top: 14px; font-size: 13px; }
     .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 11px; }
     .card {
       cursor: pointer; background: transparent; border: none; padding: 0;
@@ -374,6 +377,8 @@
       let slug = rawSlug;
       let foundOwner = false;
       let loadFailed = false;
+      let inviteCode = "";
+      let inviterName = "";
       try {
         if (!slug) {
           let ownerId = null;
@@ -381,6 +386,7 @@
             const cleanCode = rawCode.toUpperCase().replace(/[^A-Z0-9-]/g, "");
             const normalizedCode = cleanCode.startsWith("HNT-") ? cleanCode : ("HNT-" + cleanCode.replace(/^HNT/, "").slice(0, 4));
             ownerId = await callRpc("find_profile_by_friend_code", { p_code: normalizedCode });
+            inviteCode = normalizedCode;
           } else {
             // ilike에서 _ 가 아무 글자와 맞지 않게 이스케이프한다.
             const cleanHandle = rawHandle.replace(/^@/, "").toLowerCase().replace(/[\\%_]/g, m => "\\" + m);
@@ -403,6 +409,10 @@
             const sRows = await sRes.json();
             if (Array.isArray(sRows) && sRows[0]?.slug) {
               slug = sRows[0].slug;
+            } else if (inviteCode) {
+              // 이름을 못 받아도 초대 안내는 보여 준다.
+              const card = await callRpc("get_profile_card", { p_user_id: ownerId }).catch(() => null);
+              inviterName = (card && card.display_name || "").trim();
             }
           }
         }
@@ -451,13 +461,43 @@
         return;
       }
 
+      if (inviteCode && foundOwner) {
+        showInvite(inviteCode, inviterName);
+        return;
+      }
+
       document.getElementById("shelfTitle").textContent = foundOwner ? "친구에게만 공개된 위시예요" : "위시리스트를 찾지 못했어요";
       currentItems = [];
       renderGrid();
-      document.getElementById("wishGrid").innerHTML = `<div class="empty">${foundOwner ? "친구에게 위시 링크를 받아서 열어 주세요." : "주소가 바뀌었거나 나만 보기로 바꿨을 수 있어요.<br/>친구에게 링크를 다시 받아 주세요."}</div>`;
+      document.getElementById("wishGrid").innerHTML = `<div class="empty">${foundOwner ? "친구에게 위시 링크를 받아서 열어 주세요." : inviteCode ? "초대 코드가 바뀌었을 수 있어요.<br/>친구에게 초대 링크를 다시 받아 주세요." : "주소가 바뀌었거나 나만 보기로 바꿨을 수 있어요.<br/>친구에게 링크를 다시 받아 주세요."}</div>`;
       // 볼 수 있는 위시가 없으니 찜 안내와 '담긴 위시가 없어요' 문구는 숨긴다.
       document.querySelector(".banner").hidden = true;
       document.getElementById("shelfMeta").hidden = true;
+    }
+
+    // 초대 링크로 왔는데 아직 앱이 없거나 앱으로 안 넘어간 사람. 위시는 친구가 된 뒤에 앱에서 보인다.
+    function showInvite(code, name) {
+      const title = name ? `${name}님이 모른척에 초대했어요` : "모른척에 초대받았어요";
+      document.getElementById("shelfTitle").textContent = title;
+      document.title = `${title} — 모른척`;
+      document.querySelector(".banner").hidden = true;
+      document.getElementById("shelfMeta").hidden = true;
+      document.getElementById("deepLinkBtn").hidden = true;
+      document.getElementById("wishGrid").innerHTML = `
+        <div class="invite">
+          앱에서 친구로 추가하면<br/>서로의 위시를 볼 수 있어요.
+          <div class="invite-code" id="inviteCode"></div>
+          <button class="btn btn-primary" onclick="openHintApp(event)">앱에서 친구 추가</button>
+          <button class="btn btn-soft" id="copyCodeBtn" onclick="copyInviteCode()">초대 코드 복사</button>
+          <p class="invite-note">앱을 새로 받았다면 초대 코드를 입력해 주세요.</p>
+        </div>`;
+      document.getElementById("inviteCode").textContent = code;
+    }
+
+    function copyInviteCode() {
+      const code = document.getElementById("inviteCode").textContent;
+      const btn = document.getElementById("copyCodeBtn");
+      navigator.clipboard?.writeText(code).then(() => { btn.textContent = "복사했어요"; }).catch(() => alert(code));
     }
 
     function showDemoShelf() {
