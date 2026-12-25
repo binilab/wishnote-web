@@ -488,16 +488,17 @@
           앱에서 친구로 추가하면<br/>서로의 위시를 볼 수 있어요.
           <div class="invite-code" id="inviteCode"></div>
           <button class="btn btn-primary" onclick="openHintApp(event)">앱에서 친구 추가</button>
-          <button class="btn btn-soft" id="copyCodeBtn" onclick="copyInviteCode()">초대 코드 복사</button>
-          <p class="invite-note">앱을 새로 받았다면 초대 코드를 입력해 주세요.</p>
+          <button class="btn btn-soft" id="copyCodeBtn" onclick="copyInviteLink()">초대 링크 복사</button>
+          <p class="invite-note">앱이 없다면 초대 링크를 먼저 복사해 주세요.<br/>가입한 뒤 ‘친구 추가’에 붙여 넣으면 돼요.</p>
         </div>`;
       document.getElementById("inviteCode").textContent = code;
     }
 
-    function copyInviteCode() {
-      const code = document.getElementById("inviteCode").textContent;
+    // 코드만 복사하면 앱이 초대인지 알아보지 못한다. 링크를 복사하면 앱에서 '복사한 링크 열기'로 바로 이어진다.
+    function copyInviteLink() {
+      const link = `https://hint.dotzip.app/?code=${encodeURIComponent(document.getElementById("inviteCode").textContent)}`;
       const btn = document.getElementById("copyCodeBtn");
-      navigator.clipboard?.writeText(code).then(() => { btn.textContent = "복사했어요"; }).catch(() => alert(code));
+      navigator.clipboard?.writeText(link).then(() => { btn.textContent = "복사했어요"; }).catch(() => alert(link));
     }
 
     function showDemoShelf() {
